@@ -60,8 +60,8 @@ class Inst(val it: JSONObject, val key: String, val s: Int?, val dur: Int, val m
     val kind: String = it.s("kind")
     fun at(k: String, t: Int?) = Inst(it, k, t, dur, min, tail, flex, cat, done)
 }
-class Row(val i: Inst, val s: Int, val e: Int, val t: Int, val auto: Boolean = false, val done: Boolean = false)
-class Day(val wake: Int, val end: Int, val start: Int, val all: List<Inst>, val rows: List<Row>, val out: List<Inst>, val done: List<Inst>)
+class PlanRow(val i: Inst, val s: Int, val e: Int, val t: Int, val auto: Boolean = false, val done: Boolean = false)
+class Day(val wake: Int, val end: Int, val start: Int, val all: List<Inst>, val rows: List<PlanRow>, val out: List<Inst>, val done: List<Inst>)
 class Span(val s: Int, val e: Int, val i: Inst? = null)
 class Flex(val dur: Int, val min: Int, val after: Int?, val i: Inst)
 class Placed(val it: Flex, val s: Int, val e: Int)
@@ -188,12 +188,12 @@ class Data(val items: Map<String, JSONObject>, settings: JSONObject?, private va
         val flex = open.filter { it.s == null }.sortedBy(::rank).map { Flex(it.dur + it.tail, it.min + it.tail, it.it.s("from").takeIf { f -> f.isNotEmpty() }?.let(::hm), it) }
         val start = if (key == today()) Math.ceil(maxOf(wake, nowMin(key)) / 5.0).toInt() * 5 else wake
         val (placed, out) = plan(fixed.map { busy(it) }, flex, start, end)
-        val rows = (fixed.map { Row(it, it.s!!, it.s + it.dur, it.tail) } + placed.map { Row(it.it.i, it.s, it.e - it.it.i.tail, it.it.i.tail, true) }).sortedBy { it.s }
+        val rows = (fixed.map { PlanRow(it, it.s!!, it.s + it.dur, it.tail) } + placed.map { PlanRow(it.it.i, it.s, it.e - it.it.i.tail, it.it.i.tail, true) }).sortedBy { it.s }
         return Day(wake, end, start, all, rows, out.map { it.i }, all.filter { it.done })
     }
     /** ono što danas ne stane prelazi u sutra */
     fun carried(key: String): List<Inst> = if (key == addDays(today(), 1)) day(today()).out.filter { it.kind == "task" }.map { it.at(key, null) } else emptyList()
-    fun left(d: Day): List<Row> = d.rows.filter { it.e > d.start || it.auto }
+    fun left(d: Day): List<PlanRow> = d.rows.filter { it.e > d.start || it.auto }
     fun dailies(key: String): List<JSONObject> = kind("daily").filter { !it.on("date") || it.s("date") == key }
 
     /* ---- upozorenja ---- */

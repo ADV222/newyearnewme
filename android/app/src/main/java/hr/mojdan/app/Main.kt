@@ -148,7 +148,7 @@ fun openWeb(c: Context) { runCatching { c.startActivity(Intent(Intent.ACTION_VIE
     val c = LocalContext.current; val sc = rememberCoroutineScope(); val acc by Store.account.collectAsState(); val st by Store.state.collectAsState(); var v by remember { mutableIntStateOf(0) }; var sure by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> v++; if (!ok) openNotifSettings(c) }
     val life = LocalLifecycleOwner.current; LaunchedEffect(Unit) { life.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { v++ } }
-    Row(Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { IBtn("l", "Natrag") { ui.tab = "home" }; H1("Postavke") }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { IBtn("l", "Natrag") { ui.tab = "home" }; H1("Postavke") }
     key(v) { Sec("Podsjetnici") { Card(gap = 16.dp) {
         if (!Reminders.allowed(c)) { Warn("Obavijesti nisu dopuštene, pa podsjetnici ne mogu stići."); Btn("Dopusti obavijesti", true) { if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotifSettings(c) } }
         val on = Reminders.on(c); Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T("Podsjećaj me", Modifier.weight(1f), w = FontWeight.Medium); Switch(on, { Reminders.set(c, on = it); v++ }, Modifier.semantics { contentDescription = "Podsjećaj me" }) }

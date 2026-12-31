@@ -46,7 +46,7 @@ val BLUE = Brush.linearGradient(listOf(Color(0xFF2A7BFF), Color(0xFF0B5BE8)))
     if (cats.size > 1) Seg(listOf("sve" to "Sve") + cats.map { it to CAT[it]!! }, f) { ui.hf = it }
     val show = left.filter { f == "sve" || it.i.cat == f }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val cells: List<Row?> = show.take(7) + if (lock) emptyList() else listOf(null)
+        val cells: List<PlanRow?> = show.take(7) + if (lock) emptyList() else listOf(null)
         for (pair in cells.chunked(2)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
             for (r in pair) if (r != null) Act(r, r === show.first(), Modifier.weight(1f).fillMaxHeight()) { ui.sheet = Sheet.Info(r.i.id, t, r.s, r.e) }
             else Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 90.dp).clip(RoundedCornerShape(28.dp)).border(BorderStroke(1.5.dp, C.line), RoundedCornerShape(28.dp)).clickable { ui.offset = 0; ui.sheet = Sheet.Add }, Arrangement.Center, Alignment.CenterHorizontally) { Ic("plus"); Mute("Dodaj") }
@@ -64,7 +64,7 @@ val BLUE = Brush.linearGradient(listOf(Color(0xFF2A7BFF), Color(0xFF0B5BE8)))
         Meter(g.n.toFloat() / maxOf(1, g.of), C.c(g.cat)) } } }
     if (lock) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Pročitao sam", true, Modifier.fillMaxWidth()) { Store.saveSettings("read" to d.today()) }; Mute("Kad ovo pročitaš, otključa se ostatak aplikacije.") }
 }
-@Composable private fun Act(r: Row, hot: Boolean, m: Modifier, go: () -> Unit) {
+@Composable private fun Act(r: PlanRow, hot: Boolean, m: Modifier, go: () -> Unit) {
     val ink = if (hot) Color.White else C.ink; val c = C.c(r.i.cat)
     Column(m.clip(RoundedCornerShape(28.dp)).then(if (hot) Modifier.background(BLUE) else Modifier.background(C.card)).clickable(onClick = go).padding(16.dp), Arrangement.spacedBy(22.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -105,9 +105,9 @@ val BLUE = Brush.linearGradient(listOf(Color(0xFF2A7BFF), Color(0xFF0B5BE8)))
 @Composable private fun Line(ui: Ui, i: Inst) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Dot(C.c(i.cat)); Column(Modifier.weight(1f).clickable { ui.sheet = Sheet.Info(i.id, i.key, i.s, i.s?.plus(i.dur)) }.padding(vertical = 6.dp)) { Done(i.title, i.done); Mute(mins(i.dur)) }; Check(i.done, i.title) { ui.toggle(i) } }
 @Composable private fun Dots(d: Data, k: String, c: Color?) { val s = d.dayItems(k).map { it.cat }.toSet(); Row(Modifier.height(5.dp), Arrangement.spacedBy(3.dp)) { CAT.keys.filter { it in s }.forEach { Dot(c ?: C.c(it), 5.dp) } } }
 
-private class Slot(val r: Row, val col: Int) { var of = 1 }
+private class Slot(val r: PlanRow, val col: Int) { var of = 1 }
 @Composable private fun Timeline(ui: Ui, d: Data, day: Day, key: String) {
-    val rows = (day.rows + day.done.filter { it.s != null }.map { Row(it, it.s!!, it.s + it.dur, 0, done = true) }).sortedBy { it.s }
+    val rows = (day.rows + day.done.filter { it.s != null }.map { PlanRow(it, it.s!!, it.s + it.dur, 0, done = true) }).sortedBy { it.s }
     val a = Math.floorDiv(minOf(day.wake, rows.minOf { it.s }), 60) * 60; val z = -Math.floorDiv(-maxOf(day.end, rows.maxOf { it.e + it.t }), 60) * 60
     val slots = ArrayList<Slot>(); run { var g = ArrayList<Slot>(); var ge = 0; fun flush() { g.forEach { x -> x.of = g.maxOf { it.col } + 1 }; slots += g; g = ArrayList() }
         for (r in rows) { if (g.isNotEmpty() && r.s >= ge) flush(); if (g.isEmpty()) ge = 0; val used = g.filter { it.r.e + it.r.t > r.s }.map { it.col }; var c = 0; while (c in used) c++; g.add(Slot(r, c)); ge = maxOf(ge, r.e + r.t) }; if (g.isNotEmpty()) flush() }
@@ -176,7 +176,7 @@ private fun agenda(d: Data, k: String, f: String): List<AgRow> {
     if (locked.isNotEmpty()) Sec("Neodgodivo") { Card { for (i in locked) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Dot(C.c(i.cat)); Column(Modifier.weight(1f)) { T(i.title, w = FontWeight.Medium); val s = i.s ?: 0
         if (s + i.dur <= deal.start) Warn("Bilo je u ${fmt(s)} i već je prošlo. Javi se ako te netko čekao.") else if (s < deal.start) Warn("Počelo je u ${fmt(s)}, kasniš.") else Mute("ostaje u ${fmt(s)}") } } } }
     if (deal.rows.isNotEmpty()) Sec("Što s ostalim?") { for (r in deal.rows) { val i = items.find { it.id == r.id } ?: continue; fun set(x: DealRow) { ui.deal = Deal(deal.key, deal.why, deal.start, deal.rows.map { if (it.id == r.id) x else it }) }
-        Card { Row(Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Dot(C.c(i.cat)); Column { T(i.title, w = FontWeight.SemiBold); Mute(listOf(if (i.s != null) "bilo u ${fmt(i.s)}" else "bez vremena", mins(i.dur), FLEX[i.flex]!!.lowercase()).joinToString(" · ")) } }
+        Card { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Dot(C.c(i.cat)); Column { T(i.title, w = FontWeight.SemiBold); Mute(listOf(if (i.s != null) "bilo u ${fmt(i.s)}" else "bez vremena", mins(i.dur), FLEX[i.flex]!!.lowercase()).joinToString(" · ")) } }
             Seg(listOf("stay" to "Ostaje", "today" to "Danas", "day" to "Drugi dan", "cancel" to "Otkaži").filter { !(it.first == "stay" && i.s != null && i.s < deal.start) }, r.a, C.bg) { a -> set(r.copy(a = a, date = if (a == "day" && r.date.isEmpty()) addDays(deal.key, 1) else r.date)) }
             if (r.a == "day") Two({ m -> DateField("Dan", r.date, m) { set(r.copy(date = it)) } }, { m -> TimeField("Vrijeme", r.time, m, true) { set(r.copy(time = it)) } })
             if (r.a == "today") TimeField("Vrijeme", r.time, clear = true) { set(r.copy(time = it)) } } } }
