@@ -57,9 +57,11 @@ import org.json.JSONObject
 
 /* ---- vježbe po serijama ---- */
 @Composable fun ExEditor(d: Data, list: List<Ex>, isLog: Boolean = false, title: String = "", set: (List<Ex>) -> Unit) {
-    fun upd(i: Int, e: Ex) = set(list.mapIndexed { n, x -> if (n == i) e else x }); var open by remember { mutableStateOf(false) }
+    fun upd(i: Int, e: Ex) = set(list.mapIndexed { n, x -> if (n == i) e else x })
+ var open by remember { mutableStateOf(false) }
     Mute(if (isLog) "Što si stvarno napravio" else "Vježbe i koliko ćeš napraviti")
-    list.forEachIndexed { i, e -> val l = remember(e.n, d) { d.lastEx(e.n) }; fun at(n: Int) = l?.ex?.sets?.let { it[minOf(n, it.size - 1)].kg } ?: ""; val has = l?.ex?.sets?.any { it.kg.isNotEmpty() } == true
+    list.forEachIndexed { i, e -> val l = remember(e.n, d) { d.lastEx(e.n) }; fun at(n: Int) = l?.ex?.sets?.let { it[minOf(n, it.size - 1)].kg } ?: ""
+ val has = l?.ex?.sets?.any { it.kg.isNotEmpty() } == true
         Card(gap = 10.dp) { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(e.n, w = FontWeight.SemiBold); Mute(listOf(musName(e.m), if (isLog && e.plan.isNotEmpty()) "plan ${e.plan}" else "").filter { it.isNotEmpty() }.joinToString(" · ")) }; XBtn("Makni: ${e.n}") { set(list.filterIndexed { n, _ -> n != i }) } }
             if (l != null) { Mute("Prošli put (${short(l.date)}): ${l.ex.txt}"); if (has) Wrap(6.dp) { fun bump(x: Double) = upd(i, e.copy(sets = e.sets.mapIndexed { n, s -> val b = num(s.kg) ?: num(at(n)) ?: return@mapIndexed s; s.copy(kg = kgT(maxOf(0.0, b + x)).replace(',', '.')) }))
                 if (e.sets.withIndex().all { (n, s) -> num(s.kg) == num(at(n)) }) T("Ista kilaža", Modifier.padding(vertical = 12.dp), 15.sp, FontWeight.Medium, C.c("tr")) else Btn("Može", true) { upd(i, e.copy(sets = e.sets.mapIndexed { n, s -> s.copy(kg = at(n)) })) }; Btn("−2,5 kg", bg = C.bg) { bump(-2.5) }; Btn("+2,5 kg", bg = C.bg) { bump(2.5) } } }
@@ -74,7 +76,8 @@ fun restOpts(v: Int) = (Popis.rests + v).distinct().sorted().map { "$it" to "Odm
 @Composable private fun SetHead() = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { Spacer(Modifier.width(26.dp)); T("Ponavljanja", Modifier.weight(1f), 13.sp, color = C.mute, align = TextAlign.Center); T("kg", Modifier.weight(1f), 13.sp, color = C.mute, align = TextAlign.Center); Spacer(Modifier.width(44.dp)) }
 @Composable private fun ExPicker(title: String, have: Set<String>, tap: (String, String) -> Unit) {
     var q by remember { mutableStateOf("") }; var mus by remember(title) { val x = musInText(title); mutableStateOf(Popis.grp.filter { g -> g.value.second.any { it in x } }.keys.toSet()) }; val nq = norm(q).trim(); val up = setOf("pr", "le", "ra", "bi", "tc", "po", "tb"); val dn = setOf("no", "gl")
-    fun hit(e: Popis.E) = nq.split(Regex("\\s+")).all { norm(e.n + " " + musName(e.m)).contains(it) }; val r = Popis.exs.filter { e -> (mus.isEmpty() || mus.any { e.m in Popis.grp[it]!!.second }) && hit(e) }.ifEmpty { Popis.exs.filter(::hit) }
+    fun hit(e: Popis.E) = nq.split(Regex("\\s+")).all { norm(e.n + " " + musName(e.m)).contains(it) }
+ val r = Popis.exs.filter { e -> (mus.isEmpty() || mus.any { e.m in Popis.grp[it]!!.second }) && hit(e) }.ifEmpty { Popis.exs.filter(::hit) }
     Card(gap = 10.dp) { Mini(q, "Traži vježbu", Modifier.fillMaxWidth(), KeyboardType.Text, "Traži ili upiši svoju") { q = it }
         Wrap(6.dp) { Pill("Cijelo tijelo", mus.isEmpty(), C.bg) { mus = emptySet() }; Pill("Gornji dio", mus == up, C.bg) { mus = up }; Pill("Donji dio", mus == dn, C.bg) { mus = dn } }
         Wrap(6.dp) { for ((k, v) in Popis.grp) Pill(v.first, k in mus, C.bg) { mus = if (k in mus) mus - k else mus + k } }

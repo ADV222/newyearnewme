@@ -23,9 +23,11 @@ object Popis {
     fun load(t: String) {
         val j = JSONObject(t); fun a(k: String) = j.getJSONArray(k)
         exs = j.list("exs").map { E(it.s("n"), it.s("m")) }; a("mus").arrs().forEach { mus[it.getString(0)] = it.getString(1) }; a("grp").arrs().forEach { grp[it.getString(0)] = it.getString(1) to it.getJSONArray(2).strs() }
-        foods = j.list("foods").map { Food(it.s("c"), it.s("n"), it.d("k")!!) }; cats = a("cats").strs(); fun k(n: String) = a(n).arrs().map { Kom(it.getString(0), it.getDouble(1), it.optDouble(2, 0.0)) }; bread = k("bread"); sides = k("sides"); milk = k("milk"); sups = a("sups").strs()
+        foods = j.list("foods").map { Food(it.s("c"), it.s("n"), it.d("k")!!) }; cats = a("cats").strs(); fun k(n: String) = a(n).arrs().map { Kom(it.getString(0), it.getDouble(1), it.optDouble(2, 0.0)) }
+ bread = k("bread"); sides = k("sides"); milk = k("milk"); sups = a("sups").strs()
         a("parts").arrs().forEach { parts[it.getString(0)] = Part(it.getString(1), Regex(it.getString(2)), it.getJSONArray(3).strs(), Regex(it.getString(4))) }; region = j.getJSONObject("region"); body = j.getJSONObject("body")
-        fun rl(n: String) = a(n).arrs().map { Regex(it.getString(0)) to it.getJSONArray(1).strs() }; mre = rl("mre"); tips = rl("tips"); tipg = a("tipg").strs(); rests = a("rests").strs().map { it.toInt() }; moves = a("moves").arrs().map { it.getString(0) to it.getString(1) }
+        fun rl(n: String) = a(n).arrs().map { Regex(it.getString(0)) to it.getJSONArray(1).strs() }
+ mre = rl("mre"); tips = rl("tips"); tipg = a("tipg").strs(); rests = a("rests").strs().map { it.toInt() }; moves = a("moves").arrs().map { it.getString(0) to it.getString(1) }
     }
 }
 fun musName(m: String): String = if (m == "tb") "Trbušni" else if (m in listOf("kv", "lo", "li")) "Noge: " + Popis.mus[m]!!.lowercase() else Popis.mus[m] ?: ""
@@ -100,7 +102,8 @@ class Live(val j: JSONObject) {
     fun restLeft(now: Long): Long = rest?.let { Math.ceil((it.optLong("end") - (if (paused) pausedAt else now)) / 1000.0).toLong() } ?: 0
     val total = exs.sumOf { it.sets.size }; val done = exs.sumOf { e -> e.sets.count { it.ok } }
     val next: Pair<Int, Int>? = exs.withIndex().firstNotNullOfOrNull { (i, e) -> e.sets.indexOfFirst { !it.ok }.takeIf { it >= 0 }?.let { i to it } }
-    fun put(vararg p: Pair<String, Any?>) = j.with(*p, "upd" to System.currentTimeMillis()); fun exs(l: List<Ex>, vararg p: Pair<String, Any?>) = put("exs" to exsJson(l, true), *p)
+    fun put(vararg p: Pair<String, Any?>) = j.with(*p, "upd" to System.currentTimeMillis())
+ fun exs(l: List<Ex>, vararg p: Pair<String, Any?>) = put("exs" to exsJson(l, true), *p)
     fun tick(i: Int, k: Int): JSONObject { val ok = !exs[i].sets[k].ok; val l = exs.mapIndexed { a, e -> if (a != i) e else e.copy(sets = e.sets.mapIndexed { b, s -> if (b == k) s.copy(ok = ok) else s }) }; val left = l.any { e -> e.sets.any { !it.ok } }; val r = l[i].rest
         val rest = if (ok) (if (left && r > 0) obj("end" to System.currentTimeMillis() + r * 1000L, "total" to r, "i" to i, "j" to k, "rang" to false) else null) else this.rest?.takeIf { !(it.n("i") == i && it.n("j") == k) }
         return exs(l, "rest" to rest, "tip" to if (ok) j.n("tip", (0..29).random()) + 1 else if (j.isNull("tip")) null else j.n("tip")) }

@@ -24,7 +24,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Upisano ostaje zapamćeno ako se obrazac zatvori klikom sa strane. */
-class Draft(init: Map<String, String>, days: List<Int> = emptyList()) { val v = mutableStateMapOf<String, String>().apply { putAll(init) }; var days by mutableStateOf(days); var exs by mutableStateOf<List<Ex>>(emptyList()); operator fun get(k: String) = v[k] ?: ""; operator fun set(k: String, x: String) { v[k] = x } }
+class Draft(init: Map<String, String>, days: List<Int> = emptyList()) { val v = mutableStateMapOf<String, String>().apply { putAll(init) }; var days by mutableStateOf(days); var exs by mutableStateOf<List<Ex>>(emptyList()); operator fun get(k: String) = v[k] ?: ""
+ operator fun set(k: String, x: String) { v[k] = x } }
 
 @OptIn(ExperimentalMaterial3Api::class) @Composable fun Sheets(ui: Ui, d: Data) {
     val s = ui.sheet ?: return; val st = rememberModalBottomSheetState(true); val c = LocalContext.current
