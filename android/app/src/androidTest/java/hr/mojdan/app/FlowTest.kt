@@ -21,7 +21,7 @@ class FlowTest {
     private fun find(s: BySelector, ms: Long = 12000): UiObject2 = dev.wait(Until.findObject(s), ms) ?: run { shot("greska"); throw AssertionError("Ne vidim: $s") }
     private fun scrollTo(s: BySelector): UiObject2 { repeat(9) { dev.wait(Until.findObject(s), 700)?.let { if (it.visibleCenter.y < dev.displayHeight * 0.84) return it }; dev.swipe(dev.displayWidth / 2, (dev.displayHeight * .7).toInt(), dev.displayWidth / 2, (dev.displayHeight * .45).toInt(), 25) }; return find(s, 1000) }
     private fun tap(t: String) = find(By.text(t)).click()
-    private fun type(label: String, t: String) { find(By.clazz("android.widget.EditText").desc(label)).apply { click(); text = t }; }
+    private fun type(label: String, t: String) { val s = By.clazz("android.widget.EditText"); find(s); (if (label == "Lozinka") dev.findObjects(s).last() else find(s.desc(label))).text = t; Thread.sleep(300) }
 
     @Test fun cijeliTijek() {
         val c = ins.targetContext; dev.executeShellCommand("pm grant ${c.packageName} android.permission.POST_NOTIFICATIONS")
