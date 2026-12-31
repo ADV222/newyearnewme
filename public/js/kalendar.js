@@ -10,6 +10,12 @@ function renderCl(root){
   ({mjesec:clMonth,tjedan:clWeek,popis:clNext})[V.cview](root,key,filt);
 }
 const clHead = (title,back,fwd,l) => h('div',{className:'sp'}, h('h2',{textContent:title}), h('div',{className:'row nw'}, V.offset!==0 || V.month && V.month!==today().slice(0,7) ? btn('Danas',()=>pickDay(today())) : null, ibtn('l','Prethodni '+l,back), ibtn('r','Sljedeći '+l,fwd)));
+/* plavi mjesec: na mobitelu u Kalendaru, na širokom ekranu i uz početnu i Obaveze */
+function monthBlock(key,pick){
+  const t = today(), m = V.month || key.slice(0,7), f = D(m+'-01'), move = n => { const d = new Date(f); d.setMonth(d.getMonth()+n); V.month = iso(d).slice(0,7); render() }, lead = (f.getDay()+6)%7, first = addDays(m+'-01',-lead), n = Math.ceil((lead+new Date(f.getFullYear(),f.getMonth()+1,0).getDate())/7)*7;
+  return h('div',{className:'cblock'}, h('div',{className:'sp'}, h('div',{}, h('span',{textContent:f.getFullYear()+'.'}), h('h2',{textContent:MONN[f.getMonth()]})), h('div',{className:'row nw'}, key!==t || m!==t.slice(0,7) ? btn('Danas',()=>{ V.month = null; pick(t) }) : null, ibtn('l','Prethodni mjesec',()=>move(-1)), ibtn('r','Sljedeći mjesec',()=>move(1)))),
+    h('div',{className:'mon'}, ...[1,2,3,4,5,6,0].map(x=>h('span',{textContent:DAYS[x]})), ...Array.from({length:n},(_,x)=>{ const k = addDays(first,x), l = dayItems(k).filter(i=>V.tab!=='cl'||inF(i.cat)); return h('button',{type:'button',className:(k===key?'sel ':'')+(k===t?'tod ':'')+(k.slice(0,7)!==m?'oth':''),ariaLabel:DAYL[D(k).getDay()]+' '+long(k)+(l.length?', '+stvari(l.length):''),onclick:()=>pick(k)}, h('b',{textContent:D(k).getDate()}), ...l.slice(0,3).map(i=>h('i',{className:i.cat+(i.done?' ok':'')}))) })));
+}
 function clMonth(root,key,filt){
   const t = today(), m = V.month || key.slice(0,7), f = D(m+'-01'), move = n => { const d = new Date(f); d.setMonth(d.getMonth()+n); V.month = iso(d).slice(0,7); render() };
   const g = h('div',{className:'mon'}, ...[1,2,3,4,5,6,0].map(n=>h('span',{className:'mute',textContent:DAYS[n]}))), first = addDays(m+'-01',-((f.getDay()+6)%7)), len = new Date(f.getFullYear(),f.getMonth()+1,0).getDate(), n = Math.ceil(((f.getDay()+6)%7+len)/7)*7;
@@ -18,7 +24,7 @@ function clMonth(root,key,filt){
     g.append(h('button',{type:'button',className:(k===key?'sel ':'')+(k===t?'tod ':'')+(k.slice(0,7)!==m?'oth':''),ariaLabel:DAYL[D(k).getDay()]+' '+long(k)+(l.length?', '+stvari(l.length):''),onclick:()=>pickDay(k)}, h('b',{textContent:D(k).getDate()}),
       ...l.slice(0,max).map(i=>h('i',{className:i.cat+(i.done?' ok':'')}, wide() ? i.it.title : '')), wide() && l.length>max && h('small',{textContent:'još '+(l.length-max)})));
   }
-  if (!wide()){ return void root.append(h('div',{className:'cblock'}, h('div',{className:'sp'}, h('div',{}, h('span',{textContent:f.getFullYear()+'.'}), h('h2',{textContent:MONN[f.getMonth()]})), h('div',{className:'row nw'}, V.offset!==0 || m!==t.slice(0,7) ? btn('Danas',()=>pickDay(t)) : null, ibtn('l','Prethodni mjesec',()=>move(-1)), ibtn('r','Sljedeći mjesec',()=>move(1)))), g), filt, agenda(key)) }
+  if (!wide()) return void root.append(monthBlock(key,pickDay), filt, agenda(key));
   root.append(clHead(MONN[f.getMonth()]+' '+f.getFullYear()+'.',()=>move(-1),()=>move(1),'mjesec'), h('div',{className:'two col'}, h('div',{className:'col',style:'gap:14px'}, h('div',{className:'card',style:'padding:12px 8px'}, g), filt), agenda(key)));
 }
 function clRows(k){ const d = dayData(k,carried(k)); return [...(k<today()?dayItems(k).filter(i=>!i.done&&i.s!=null).map(i=>({i,s:i.s,e:i.s+i.dur})):d.rows), ...d.done.filter(i=>i.s!=null).map(i=>({i,s:i.s,e:i.s+i.dur,done:true}))].filter(r=>inF(r.i.cat)).sort((a,b)=>a.s-b.s) }
@@ -55,3 +61,4 @@ function clNext(root,key,filt){
 }
 matchMedia('(min-width:900px)').addEventListener('change',()=>render());
 
+matchMedia('(min-width:1700px)').addEventListener('change',()=>render());

@@ -91,7 +91,7 @@ function renderEd(root){
     return;
   }
   if (note) root.append(mute(note));
-  root.append(shown.length ? h('div',{className:'card',style:'gap:0'}, ...shown.map(t=>{ const l = all.filter(x=>x.topic===t), d = l.filter(x=>x.seen).length;
+  root.append(shown.length ? h('div',{className:'card topics',style:'gap:0'}, ...shown.map(t=>{ const l = all.filter(x=>x.topic===t), d = l.filter(x=>x.seen).length;
     return h('div',{className:'it tap ed',onclick:()=>{ V.topic = t; V.filter = 'sve'; go('ed') }}, h('div',{className:'grow',style:'display:grid;gap:7px'}, h('b',{textContent:t}), h('div',{className:'meter',style:'height:6px'}, h('i',{style:`width:${l.length?d/l.length*100:0}%`})), h('div',{className:'mute',textContent:l.length?`prođeno ${d} od ${l.length}`:'prazno'})), ibtn('r','Otvori: '+t,()=>{})) })) : drive.state!=='loading' && mute('Otvori prvu temu ili dodaj podmapu na Driveu.'),
     h('div',{className:'row'}, btn('Nova tema',()=>open('topic'),shown.length?'':'p'), btn('Dodaj lekciju',()=>open('lesson',{})), ts.length>0 && btn('Što me zanima',()=>open('interest')), !window.mojDrive && btn('Osvježi Drive',loadDrive)));
 }

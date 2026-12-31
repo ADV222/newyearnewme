@@ -145,3 +145,20 @@ form .seg,#wiz .seg{background:none;padding:0;display:flex;gap:6px}form .seg but
 nav button{flex:none;width:52px;height:52px;border-radius:50%;background:light-dark(#f0f0f3,#2c2c31);color:var(--ink)}nav button[aria-current=true]{background:var(--acc);color:#fff}nav button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#fab{bottom:calc(92px + env(safe-area-inset-bottom,0px))}#toast,#livebar{bottom:calc(92px + env(safe-area-inset-bottom,0px))}.haslive #toast{bottom:calc(300px + env(safe-area-inset-bottom,0px))}main{padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:359px){nav button{width:45px;height:45px}}
 @media(min-width:900px){nav button{width:72px;height:72px;align-self:center;border-radius:26px}nav button[aria-current=true]{background:var(--acc);color:#fff}.acts{grid-template-columns:repeat(4,minmax(0,1fr))}.seg{display:inline-flex;justify-self:start}.seg button{padding:0 22px}.hero{grid-template-columns:auto 1fr auto;align-items:center;gap:36px}.st3{gap:26px}.head{font-size:52px}}
+/* dvostruki dodir ne povećava stranicu (povećavanje s dva prsta ostaje) */
+*{touch-action:manipulation}.grip{touch-action:none}
+.asks{display:grid;gap:12px}
+/* ===== široki ekran: cijela širina, malo topline u pozadini ===== */
+@media(min-width:1100px){
+body{background:radial-gradient(900px 620px at 100% 0,light-dark(#0b63f61f,#0b63f63d),transparent 70%),radial-gradient(760px 560px at 0 100%,light-dark(#0f9d6b17,#0f9d6b26),transparent 70%),var(--bg);background-attachment:fixed}
+nav{background:light-dark(#ffffffb3,#17171ab3)}main,.pson main{max-width:none;padding:36px clamp(28px,2.6vw,60px) 80px}
+.home3{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:36px;align-items:start}.asks{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.asks .card{align-content:space-between}
+.acts{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.act:not(.hot,.add){background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,var(--card)),var(--card) 75%)}.tiles button{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 26%,var(--card)),color-mix(in srgb,var(--c) 6%,var(--card)) 80%);min-height:180px;transition:transform .15s}.tiles button:not(:disabled):hover,.act:hover{transform:translateY(-3px)}.act{transition:transform .15s}
+.act.hot,.hero,.cblock{background:linear-gradient(150deg,#2a7bff,#0b5be8)}.cblock{padding:24px 20px 22px}.cblock .mon button{width:min(100%,50px)}.home3 .hr span{background:var(--card)}
+.hero{display:grid;grid-template-columns:1fr;gap:20px}.bars span{height:110px}.bars i{max-width:54px}
+.two{grid-template-columns:minmax(0,1fr) 420px;gap:40px}.week{max-width:900px}
+body:is([data-tab=tr],[data-tab=rac],[data-tab=ob][data-sub=sve],[data-tab=cl][data-sub=popis]) main{grid-template-columns:repeat(auto-fit,minmax(max(480px,31%),1fr));align-items:start;gap:26px 32px;grid-auto-flow:row dense}body:is([data-tab=tr],[data-tab=rac],[data-tab=ob],[data-tab=cl]) main>:is(h1,.seg,.row,.sp,p,.legend,.two){grid-column:1/-1}
+.topics{background:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px!important}.topics .it{background:linear-gradient(160deg,color-mix(in srgb,var(--ed) 22%,var(--card)),var(--card) 75%);border:0;border-radius:28px;padding:24px;min-height:130px}
+.mon button,.card .mon button:not(.p,.i,.ck){height:clamp(112px,13vh,170px)}.cblock .mon button{height:auto}.auth{margin-top:14vh}#wiz{margin:6vh auto 0}}
+@media(min-width:1700px){.home3{grid-template-columns:minmax(0,1fr) 420px 460px}.two.x3{grid-template-columns:minmax(0,1fr) 400px 420px}.dash:not(.two2){grid-template-columns:repeat(3,minmax(0,1fr))}.dash.two2{grid-template-columns:repeat(3,minmax(0,1fr))}.head{font-size:60px}.tiles button{min-height:200px}}
+.panel{background:var(--card);border-radius:28px;padding:20px}.cblock{align-content:start;align-self:start}.two.x3{align-items:start}

@@ -17,7 +17,8 @@ function obDay(root){
   const main = h('div',{className:'col'}, sec('Raspored', d.rows.length||d.done.some(i=>i.s!=null) ? timeline(d,key) : h('div',{className:'card'}, h('p',{textContent:d.done.length?'Sve iz rasporeda je obavljeno.':'Ovaj dan je prazan.'}), h('div',{}, btn('Dodaj obavezu',()=>open('pick'),'p')))),
     d.out.length>0 && sec('Ne stane u ovaj dan', ...d.out.map(i=>line(i)), V.offset===0 && h('div',{className:'row'}, btn('Dogovori što s time',()=>startDeal(t,'manual',true)))),
     d.done.length>0 && sec('Gotovo', h('div',{}, ...d.done.map(line))));
-  root.append(h('div',{className:'two col'}, ...(innerWidth<900?[side,main]:[main,side])));
+  const xl = innerWidth>=1700, mb = huge() && monthBlock(key,k=>{ V.month = k.slice(0,7); openDay(k) }); if (mb && !xl) side.prepend(mb);
+  root.append(h('div',{className:'two col'+(xl?' x3':'')}, ...(innerWidth<900?[side,main]:[main,side,xl&&mb])));
 }
 const line = i => h('div',{className:'it '+i.cat+(i.done?' done':'')}, h('i',{className:'dot'}), h('div',{className:'grow tap',onclick:()=>open('info',{id:i.id,key:i.key})}, h('b',{textContent:i.it.title}), h('div',{className:'mute',textContent:mins(i.dur)})), check(i.done,i.it.title,()=>toggle(i)));
 function dots(key){ const c = new Set(dayItems(key).map(i=>i.cat)); return h('span',{className:'dots'}, ...Object.keys(CAT).filter(x=>c.has(x)).map(x=>h('i',{className:x}))) }

@@ -17,7 +17,7 @@ function render(){
   $('nav').hidden = hello; $('fab').hidden = hello || lock || !['ob','cl','ps'].includes(V.tab);
   $('nav').replaceChildren(...[['home','Početna'],['tr','Trening'],['ed','Edukacija'],['ps','Posao'],['ob','Obaveze'],['cl','Kalendar']].map(([k,n])=>{ const off = lock && k!=='home', b = h('button',{type:'button',className:off?'off':'',onclick:()=>{ if (off) return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr') V.log = null; if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }}, svg(k), h('span',{textContent:n})); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')); if (off) b.setAttribute('aria-disabled','true'); return b }));
   const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,cl:renderCl,ps:renderPs,rac:renderRac,deal:renderDeal}[V.tab])(view);
-  document.body.classList.toggle('calon',V.tab==='cl'&&V.cview==='mjesec'&&!wide());
+  document.body.dataset.tab = hello?'':V.tab; document.body.dataset.sub = V.tab==='tr'?V.sub:V.tab==='ob'?V.view:V.tab==='cl'?V.cview:'';
   document.body.classList.toggle('pson',V.tab==='ps'&&!hello);
   root.replaceChildren(...(status?[h('p',{className:'warn',role:'alert',textContent:status})]:[]), ...[...view.childNodes].filter(n=>n.nodeType===1));
   drawBar(); document.body.classList.toggle('haslive',!$('livebar').hidden);

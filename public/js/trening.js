@@ -1,15 +1,19 @@
 /* ---- početna ---- */
 const arrow = () => h('span',{className:'arr'}, svg('arr'));
 function renderHome(root){
+  const full = root; if (huge()) root = h('div',{className:'col'});
   const t = today(), d = dayData(t), hr = new Date().getHours(), left = d.rows.filter(r=>r.e>d.start || r.auto), wk = wakeKey(), lock = locked();
   const g = hr>=4&&hr<11?'Dobro jutro':hr>=11&&hr<18?'Dobar dan':'Dobra večer', free = Math.max(0,d.end-d.start-left.reduce((a,r)=>a+r.e+r.t-Math.max(r.s,d.start),0));
   const inj = kind('injury').filter(i=>!i.healed), clashN = left.filter((r,n)=>n && left[n-1].e+left[n-1].t>r.s).length, bad = window.racun && !window.racun.state.ok && window.racun.state.text;
   root.append(h('header',{className:'who'}, h('button',{type:'button',className:'ava',ariaLabel:'Račun i postavke',onclick:()=>go('rac')}, (settings.name||'?').trim().charAt(0).toUpperCase()), h('div',{className:'grow'}, h('span',{textContent:g}), h('b',{textContent:settings.name})), h('button',{type:'button',className:'i rnd',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, svg('gear'))),
     h('div',{}, h('h1',{className:'head',textContent:left.length?`Danas te čeka još ${stvari(left.length)}`:d.done.length?'Sve za danas je obavljeno':'Danas je slobodan dan'}), h('p',{className:'mute',style:'font-size:16px;margin-top:10px',textContent:DAYL[D(t).getDay()]+', '+long(t)+(left.length?`. Slobodno ti ostaje oko ${mins(Math.round(free/15)*15).replace(/ /g,'\u00a0')}.`:'')})));
   if (bad) root.append(h('p',{className:'warn',role:'alert',textContent:bad}));
-  if (wk) root.append(h('div',{className:'card'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('h2',{textContent:'Kad si se probudio?'}), mute('Od toga slažem ostatak dana.')), btn('Upiši buđenje',()=>open('wake',wk),'p'))));
-  if (undoBox()) root.append(undoBox());
-  { const a = askReady(); if (a) root.append(a); for (const i of d.all) if (i.cat==='tr'){ const c = !rdy(t,i.id)?.ok && injAsk(i); if (c) root.append(c) } }
+  { const x = installHint(); if (x) root.append(x) }
+  const asks = h('div',{className:'asks'});
+  if (wk) asks.append(h('div',{className:'card'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('h2',{textContent:'Kad si se probudio?'}), mute('Od toga slažem ostatak dana.')), btn('Upiši buđenje',()=>open('wake',wk),'p'))));
+  if (undoBox()) asks.append(undoBox());
+  { const a = askReady(); if (a) asks.append(a); for (const i of d.all) if (i.cat==='tr'){ const c = !rdy(t,i.id)?.ok && injAsk(i); if (c) asks.append(c) } }
+  if (asks.childNodes.length) root.append(asks);
   const cats = Object.keys(CAT).filter(c=>left.some(r=>r.i.cat===c)); if (!cats.includes(V.hf)) V.hf = 'sve';
   const show = left.filter(r=>V.hf==='sve'||r.i.cat===V.hf), first = show[0];
   root.append(h('section',{style:'gap:14px'}, cats.length>1 && seg([['sve','Sve'],...cats.map(c=>[c,CAT[c]])],V.hf,k=>{ V.hf = k; render() }),
@@ -20,6 +24,22 @@ function renderHome(root){
   { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
   { const x = goalBox(); if (x) root.append(x) }
   root.append(lock ? h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')) : h('section',{style:'gap:14px'}, h('h2',{textContent:'Kategorije'}), tiles()));
+  if (full===root) return;
+  /* široki ekran: kalendar, raspored i što slijedi stoje uz početnu */
+  const free_ = f => lock ? toast('Prvo klikni „Pročitao sam“.') : f(), next = [1,2,3,4,5].map(n=>addDays(t,n)).map(k=>[k,agList(k)]).filter(x=>x[1].length).slice(0,3), dl2 = dailies(t);
+  const month = monthBlock(t,k=>free_(()=>{ V.offset = Math.round((D(k)-D(t))/864e5); V.month = k.slice(0,7); go('cl') }));
+  const plan = sec('Raspored', h('div',{className:'panel'}, d.rows.length||d.done.some(i=>i.s!=null) ? timeline(d,t) : mute('Danas je prazan. Dodaj nešto ili uživaj u slobodnom danu.')));
+  const soon = next.length>0 && sec('Uskoro', ...next.map(([k,l])=>h('div',{className:'card',style:'gap:4px'}, h('b',{textContent:dayName(k,k===addDays(t,1)?1:9)+', '+short(k)}), ...l.slice(0,4))));
+  const day = sec('Dnevni zadaci', h('div',{className:'card',style:'gap:4px'}, ...(dl2.length?dl2.map(it=>{ const ok = !!it.done?.[t]; return h('div',{className:'it'+(ok?' done':'')}, h('div',{className:'grow'}, h('b',{textContent:it.title})), check(ok,it.title,()=>save({...it,done:{...(it.done||{}),[t]:!ok}}))) }):[mute('Male navike za kvačicu, bez vremena.')]), !lock && h('div',{}, btn('Dodaj',()=>open('daily')))));
+  const xl = innerWidth>=1700;
+  full.append(h('div',{className:'home3'}, root, h('div',{className:'col'}, month, day, !xl && plan, soon), xl && h('div',{className:'col'}, plan)));
+}
+/* aplikacija bez adresne trake: dodavanje na početni zaslon */
+let installEv = null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEv = e; if (ready && V.tab==='home' && !$('dlg').open) render() });
+function installHint(){
+  const K = 'moj-dan-savjet', app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iPhone|iPad|iPod/.test(navigator.userAgent); let off = false; try { off = !!localStorage.getItem(K) } catch(e){}
+  if (app || off || !(ios || installEv)) return null; const hide = () => { try { localStorage.setItem(K,'1') } catch(e){} render() };
+  return h('div',{className:'card'}, h('h2',{textContent:'Koristi kao pravu aplikaciju'}), ios ? h('p',{textContent:'Bez adresne trake: otvori izbornik Dijeli u Safariju (kvadrat sa strelicom, ponekad skriven pod tri točkice), pa „Dodaj na početni zaslon“. Zatim je otvori s te ikone i jednom se prijavi.'}) : h('p',{textContent:'Instaliraj je i otvarat će se u svom prozoru, bez adresne trake.'}), h('div',{className:'row'}, !ios && btn('Instaliraj',async()=>{ const e = installEv; installEv = null; await e.prompt(); render() },'p'), btn('Ne sad',hide)));
 }
 /* račun i postavke, otvara se s vrha početne */
 function renderRac(root){
