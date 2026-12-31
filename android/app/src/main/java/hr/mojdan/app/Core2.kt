@@ -27,7 +27,7 @@ object Popis {
  bread = k("bread"); sides = k("sides"); milk = k("milk"); sups = a("sups").strs()
         a("parts").arrs().forEach { parts[it.getString(0)] = Part(it.getString(1), Regex(it.getString(2)), it.getJSONArray(3).strs(), Regex(it.getString(4))) }; region = j.getJSONObject("region"); body = j.getJSONObject("body")
         fun rl(n: String) = a(n).arrs().map { Regex(it.getString(0)) to it.getJSONArray(1).strs() }
- mre = rl("mre"); tips = rl("tips"); tipg = a("tipg").strs(); rests = a("rests").strs().map { it.toInt() }; moves = a("moves").arrs().map { it.getString(0) to it.getString(1) }
+ mre = rl("mre"); tips = rl("tips"); tipg = a("tipg").strs(); rests = a("rests").strs().map { it.toInt() }; moves = a("moves").arrs().map { it.optString(0) to it.getString(1) }
     }
 }
 fun musName(m: String): String = if (m == "tb") "Trbušni" else if (m in listOf("kv", "lo", "li")) "Noge: " + Popis.mus[m]!!.lowercase() else Popis.mus[m] ?: ""
