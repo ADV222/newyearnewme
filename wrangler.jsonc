@@ -1,6 +1,19 @@
 {
   // Ime mora biti isto kao ime projekta u Cloudflareu.
   "name": "newyearnewme",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Baze: popis računa i po jedna odvojena baza za svakog korisnika. Cloudflare ih stvori sam.
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      { "name": "USERDATA", "class_name": "UserData" }
+    ]
+  },
+  "exports": {
+    "Accounts": { "type": "durable-object", "storage": "sqlite" },
+    "UserData": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "observability": { "enabled": true }
 }
