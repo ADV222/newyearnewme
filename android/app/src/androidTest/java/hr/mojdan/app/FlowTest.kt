@@ -21,13 +21,13 @@ class FlowTest {
     private fun find(s: BySelector, ms: Long = 12000): UiObject2 = dev.wait(Until.findObject(s), ms) ?: run { shot("greska"); throw AssertionError("Ne vidim: $s") }
     private fun scrollTo(s: BySelector): UiObject2 { repeat(9) { dev.wait(Until.findObject(s), 700)?.let { if (it.visibleCenter.y < dev.displayHeight * 0.84) return it }; dev.swipe(dev.displayWidth / 2, (dev.displayHeight * .7).toInt(), dev.displayWidth / 2, (dev.displayHeight * .45).toInt(), 25) }; return find(s, 1000) }
     private fun tap(t: String) = find(By.text(t)).click()
-    private fun type(label: String, t: String) { val s = By.clazz("android.widget.EditText"); find(s); (if (label == "Lozinka") dev.findObjects(s).last() else find(s.desc(label))).text = t; Thread.sleep(300) }
+    private fun type(label: String, t: String) { val s = By.clazz("android.widget.EditText"); find(s); (if (label == "Lozinka") dev.findObjects(s).last() else dev.findObjects(s).minByOrNull { it.visibleBounds.top * 10 + it.visibleBounds.left / 100 }!!).text = t; Thread.sleep(300) }
 
     @Test fun cijeliTijek() {
         val c = ins.targetContext; dev.executeShellCommand("pm grant ${c.packageName} android.permission.POST_NOTIFICATIONS")
         c.startActivity(c.packageManager.getLaunchIntentForPackage(c.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); shot("prijava")
         type("E-mail", "web@test.hr"); type("Lozinka", "kriva-lozinka"); tap("Prijavi se"); find(By.text("E-mail ili lozinka nisu točni."), 40000)
-        type("Lozinka", "lozinkač1234Š"); tap("Prijavi se"); find(By.textContains("Danas te čeka još"), 40000); shot("pocetna")
+        type("Lozinka", "lozinkač1234Š"); tap("Prijavi se"); find(By.textContains("Danas te čeka još"), 40000); Thread.sleep(1500); shot("pocetna")
         find(By.desc("Obaveze")).click(); find(By.textContains("Prvo pročitaj")); scrollTo(By.desc("Obavljeno: Popiti 2 L vode")).click(); shot("pocetna_dolje"); scrollTo(By.text("Pročitao sam")).click()
         find(By.desc("Obaveze")).click(); find(By.text("Raspored")); shot("obaveze"); scrollTo(By.textStartsWith("Kupi kruh")).click(); find(By.text("Pomakni")); shot("info"); tap("Obavljeno")
         find(By.desc("Dodaj")).click(); find(By.text("Što dodaješ?")); shot("dodaj"); tap("Termin"); type("Naziv", "Kava s Anom"); shot("termin")

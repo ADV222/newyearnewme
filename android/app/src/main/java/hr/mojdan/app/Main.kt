@@ -90,6 +90,8 @@ class MainActivity : ComponentActivity() {
     Box(Modifier.fillMaxSize().background(C.bg)) {
         val a = acc
         if (a == null || a.expired) Login(a) else if (first) Loading() else if (data.settings.s("name").isEmpty()) Hello(data) else Shell(ui, remember(data, tick) { Data(data.items, data.settings) })
+        /* sadržaj ne smije prolaziti ispod sata i baterije */
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(C.bg.copy(.94f)))
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) { Snackbar(it, shape = RoundedCornerShape(20.dp), containerColor = C.ink, contentColor = C.bg) }
     }
 }
