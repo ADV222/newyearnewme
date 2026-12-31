@@ -1,5 +1,5 @@
 /* ---- pokretanje ---- */
-const F = {pick:pickForm,sched:schedForm,wtask:wtaskForm,wsched:wschedForm,wst:statusForm,wprio:prioForm,wdue:dueForm,wproj:wprojForm,wgoal:wgoalForm,wtime:wtimeForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
+const F = {pick:pickForm,sched:schedForm,wtask:wtaskForm,pass:passForm,reccode:recForm,delacc:delAccForm,wsched:wschedForm,wst:statusForm,wprio:prioForm,wdue:dueForm,wproj:wprojForm,wgoal:wgoalForm,wtime:wtimeForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
 function open(name,arg){ cur = [name,arg]; F[name](arg) }
 $('dlg').addEventListener('close',()=>{ if (!$('dlg').open) cur = null });
 const openAdd = () => { if (!['ob','cl'].includes(V.tab)) V.offset = 0; V.tab==='ps' ? open('wtask',{kind:'task',project:items[V.wp]?V.wp:''}) : lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
@@ -23,6 +23,7 @@ function render(){
   if (back && !hello){ const f = back; back = null; try { open(f.cur[0],f.cur[1]??undefined) } catch(e){} }
 }
 async function init(){
+  if (window.racun) await openAccount();
   const timer = setTimeout(()=>{ if (!ready) $('app').replaceChildren(h('h1',{textContent:'Moj dan'}), h('p',{textContent:'Podaci se ne učitavaju. Provjeri internet i otvori ponovno.'})) },12000);
   let db = null, uid = null;
   try { const [d,u] = await Promise.all(['db','user'].map(n=>window.claude?.use(n) ?? null)); db = d; uid = u && await u.id() } catch(e){}

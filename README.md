@@ -1,6 +1,6 @@
 # Moj dan
 
-Osobni organizator dana: trening, edukacija, posao, obaveze i kalendar. Obična statična stranica, bez builda i bez servera.
+Osobni organizator dana: trening, edukacija, posao, obaveze i kalendar. Stranica bez builda, uz mali poslužitelj na Cloudflareu za račune i bazu.
 
 ## 1. GitHub
 
@@ -44,15 +44,21 @@ Svaka promjena na grani `main` nakon toga se objavi sama.
 5. Client ID upiši u `public/js/postavke.js`. **Client secret ne upisuj nigdje.**
 6. Na Driveu napravi mapu `Edukacija_videa`, a u njoj podmapu za svaku temu.
 
-## Podaci
+## Računi i podaci
 
-- Sve što upišeš sprema se samo u tvoj preglednik. Na GitHubu i Cloudflareu nema tvojih podataka.
-- Svaki uređaj ima svoje podatke. Prenosiš ih sa **Spremi kopiju** i **Učitaj kopiju** na dnu početne.
-- Datoteku s kopijom ne stavljaj u repozitorij.
-- Stranicu može otvoriti svatko tko zna adresu, ali vidi praznu aplikaciju.
+- Za korištenje treba račun (e-mail i lozinka). Podaci se sinkroniziraju između uređaja, a bez interneta promjene čekaju na uređaju.
+- Baze (Durable Objects sa SQLite) stvaraju se same pri objavi i ograničene su na EU. Svaki korisnik ima svoju bazu.
+- Lozinka se ne šalje: preglednik iz nje izvede ključ (PBKDF2-SHA256, 600 000 koraka), a poslužitelj čuva samo njegov posoljeni sažetak.
+- E-mail se ne provjerava i aplikacija ne šalje poštu. Zaboravljena lozinka mijenja se kodom za oporavak.
+- Kopiju podataka (`Spremi kopiju`) ne stavljaj u repozitorij.
+
+Lokalna proba: `npx wrangler dev --var LOCAL:1`
 
 ## Datoteke
 
+- `src/index.js`: poslužitelj (računi, prijava, sinkronizacija)
+- `public/js/racun.js`: ekrani za prijavu i račun
+- `public/js/spremanje.js`: spremanje i sinkronizacija
 - `public/index.html`: stranica
 - `public/css/stil.css`: boje i izgled
 - `public/js/podaci.js`: popis vježbi, hrane, suplemenata i sportova

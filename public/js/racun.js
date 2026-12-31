@@ -1,0 +1,49 @@
+/* ---- račun: prijava, novi račun, zaboravljena lozinka i postavke računa ---- */
+const ERR = {bad:'E-mail ili lozinka nisu točni.',badcode:'E-mail ili kod za oporavak nisu točni.',exists:'Račun s ovim e-mailom već postoji. Prijavi se.',limit:'Previše pokušaja. Pričekaj 15 minuta pa probaj ponovno.',input:'Provjeri upisane podatke.',login:'Prijava je istekla. Osvježi stranicu.'};
+const errT = e => e.status ? ERR[e.code]||'Nešto nije u redu na poslužitelju. Probaj malo kasnije.' : 'Nema veze s internetom.';
+const mailOk = e => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e);
+const passBad = p => p.length<10 ? 'Lozinka mora imati barem 10 znakova.' : /^(.)\1+$/.test(p) || /^(1234567890|qwertzuiop|qwertyuiop|lozinka123|password12)/i.test(p) ? 'Ta je lozinka prelaka za pogoditi.' : '';
+function passInput(id,label,ac){ const i = h('input',{id,type:'password',autocomplete:ac,maxLength:200}), b = h('button',{type:'button',textContent:'Pokaži',ariaLabel:'Pokaži lozinku',onclick:()=>{ const s = i.type==='password'; i.type = s?'text':'password'; b.textContent = s?'Sakrij':'Pokaži' }}); return {i,el:h('div',{className:'pw'}, h('label',{},label,i), b)} }
+/* kod za oporavak pokazuje se samo jednom */
+function codeCard(code,done,label='Spremio sam kod'){ const c = h('div',{className:'code',textContent:code}), cp = btn('Kopiraj',async()=>{ try { await navigator.clipboard.writeText(code); cp.textContent = 'Kopirano' } catch(e){ const r = document.createRange(); r.selectNodeContents(c); getSelection().removeAllRanges(); getSelection().addRange(r); cp.textContent = 'Označeno, kopiraj ručno' } });
+  return h('div',{className:'card'}, h('h2',{textContent:'Tvoj kod za oporavak'}), h('p',{textContent:'Ako zaboraviš lozinku, samo s ovim kodom možeš ponovno ući. Prikazuje se samo sad, pa ga spremi na sigurno mjesto.'}), c, h('div',{className:'row'}, cp, btn(label,done,'p'))) }
+
+function openAccount(){ return new Promise(ok=>{
+  const R = window.racun, root = $('app'), done = async()=>{ root.replaceChildren(h('h1',{className:'hello',textContent:'Moj dan'}), mute('Učitavam…')); await afterLogin(); ok() };
+  const local = R.anon(); let mode = local && !R.user() ? 'new' : 'in', mail = R.user()?.email||'';
+  const show = () => {
+    const isNew = mode==='new', isReset = mode==='reset', m = h('input',{id:'a-mail',type:'email',inputMode:'email',autocomplete:'username',value:mail,maxLength:200,autocapitalize:'none',spellcheck:false,oninput:e=>{ mail = e.target.value }}), code = h('input',{id:'a-code',type:'text',autocomplete:'off',autocapitalize:'characters',maxLength:40}), pw = passInput('a-pass',isNew?'Lozinka (barem 10 znakova)':isReset?'Nova lozinka (barem 10 znakova)':'Lozinka',isNew||isReset?'new-password':'current-password'), err = h('p',{className:'warn',role:'alert'}), sub = h('button',{className:'p',textContent:isNew?'Napravi račun':isReset?'Postavi novu lozinku':'Prijavi se'});
+    const go_ = (t,x) => h('button',{type:'button',className:'lnk',textContent:t,onclick:()=>{ mode = x; show() }});
+    root.replaceChildren(h('div',{className:'auth'}, h('div',{}, h('h1',{className:'hello',textContent:'Moj dan'}), h('p',{className:'sumline',style:'margin-top:10px',textContent:!isReset&&R.user()?.expired?'Prijava je istekla. Tvoji podaci su tu, samo se ponovno prijavi.':isNew?'Napravi račun, pa su ti podaci isti na svim uređajima.':isReset?'Upiši kod za oporavak koji si spremio.':'Prijavi se u svoj račun.'})),
+      isNew && local && h('div',{className:'card'}, h('p',{textContent:'Na ovom uređaju već imaš upisane podatke. Prenijet će se u novi račun.'})),
+      h('form',{noValidate:true,onsubmit:async e=>{ e.preventDefault(); if (sub.disabled) return; const em = m.value.trim().toLowerCase(), p = pw.i.value; if (!mailOk(em)) return void(err.textContent = 'Upiši ispravan e-mail.'); if (isReset && code.value.replace(/[^a-z0-9]/gi,'').length!==25) return void(err.textContent = 'Kod ima 25 znakova.'); const bad = isNew||isReset ? passBad(p) : p ? '' : 'Upiši lozinku.'; if (bad) return void(err.textContent = bad); if (isNew && p.toLowerCase()===em) return void(err.textContent = 'Lozinka ne smije biti e-mail.');
+        err.textContent = ''; sub.disabled = true; const t = sub.textContent; sub.textContent = 'Trenutak…';
+        try { if (isNew||isReset){ const c = isNew ? await R.register(em,p) : await R.reset(em,code.value,p); root.replaceChildren(h('div',{className:'auth'}, h('h1',{textContent:isNew?'Račun je napravljen':'Lozinka je promijenjena'}), codeCard(c,done))) } else { await R.login(em,p); done() } }
+        catch(x){ err.textContent = errT(x); sub.disabled = false; sub.textContent = t } }}, h('label',{},'E-mail',m), isReset && h('label',{},'Kod za oporavak',code), pw.el, err, sub),
+      h('div',{className:'row',style:'gap:4px 22px'}, mode==='in' ? [go_('Napravi novi račun','new'),go_('Zaboravio sam lozinku','reset')] : go_('Već imam račun','in')), isNew && mute('Podaci se spremaju u bazu u Europskoj uniji. Vidi ih samo tvoj račun, a tehnički im može pristupiti i vlasnik ove stranice.')));
+  };
+  const had = !!R.user(); R.known().then(x=>!x ? show() : had ? (R.sync(),ok()) : done());
+}) }
+/* prvi put nakon prijave: povuci podatke s računa i, ako treba, dodaj one s uređaja */
+async function afterLogin(){ const R = window.racun, a = R.anon();
+  /* bez prvog povlačenja ne nastavljamo, da prazan uređaj ne prepiše podatke na računu */
+  while (!await R.sync()) await new Promise(ok=>$('app').replaceChildren(h('div',{className:'auth'}, h('h1',{textContent:'Ne mogu dohvatiti tvoje podatke'}), h('p',{textContent:'Provjeri internet pa probaj ponovno. Ništa nije izgubljeno.'}), btn('Probaj ponovno',ok,'p'))));
+  if (!a) return;
+  const finish = async()=>{ if (await R.sync() && !R.pending()) R.dropAnon() };
+  if (R.empty()){ R.adopt(a,true); return finish() }
+  await new Promise(ok=>$('app').replaceChildren(h('div',{className:'auth'}, h('h1',{textContent:'Na ovom uređaju ima još podataka'}), h('p',{className:'sumline',textContent:'Upisani su prije prijave. Što želiš s njima?'}), h('div',{className:'pick'}, big('Dodaj ih u moj račun','Ništa na računu se ne briše, samo se dopuni',async()=>{ R.adopt(a,false); await finish(); ok() }), big('Obriši ih s uređaja','Koristi samo podatke s računa',arm(()=>{ R.dropAnon(); ok() })))))) }
+
+const importBtn = () => { const file = h('input',{id:'kopija',type:'file',accept:'.json,application/json',style:'display:none',onchange:async()=>{ try { const d = JSON.parse(await file.files[0].text()); if (!d || typeof d.settings!=='object') throw 0; window.racun.adopt(d,true); await window.racun.sync(); location.reload() } catch(e){ toast('Ovo nije kopija iz aplikacije Moj dan.') } }}); return h('span',{}, btn('Učitaj kopiju',()=>file.click()), file) };
+function exportLocal(){ const a = h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(window.racun.docs())],{type:'application/json'})),download:'Moj dan kopija.json'}); document.body.append(a); a.click(); a.remove() }
+function accountBox(){
+  const R = window.racun, s = h('p',{className:R.state.ok?'mute':'warn',role:'status',textContent:R.state.text||'Spajam se…'}); R.on(x=>{ s.textContent = x.text; s.className = x.ok?'mute':'warn' });
+  let sure = false; const out = btn('Odjavi se',async()=>{ out.disabled = true; await R.sync(); if (R.pending() && !sure){ sure = true; out.disabled = false; out.textContent = 'Nije sve spremljeno. Svejedno?'; return } await R.logout(); location.reload() });
+  return sec('Račun', h('div',{className:'card'}, h('div',{}, h('b',{textContent:R.user().email}), s), h('div',{className:'row'}, out, btn('Promijeni lozinku',()=>open('pass')), btn('Novi kod za oporavak',()=>open('reccode')))), h('div',{className:'card'}, mute('Kopiju možeš spremiti kao dodatnu sigurnost. Učitavanje kopije zamjenjuje sve na računu.'), h('div',{className:'row'}, btn('Spremi kopiju',exportLocal), importBtn(), btn('Obriši račun',()=>open('delacc')))));
+}
+/* obrasci s lozinkom namjerno ne koriste form(), jer on pamti upisano */
+function secret(title,note,fields,label,run){ const err = h('p',{className:'warn',role:'alert'}), sub = h('button',{className:'p',textContent:label,style:'flex:1'}), f = fields.map(([n,l,ac])=>[n,passInput('s-'+n,l,ac)]);
+  $('dlg').replaceChildren(h('form',{noValidate:true,onsubmit:async e=>{ e.preventDefault(); if (sub.disabled) return; sub.disabled = true; err.textContent = ''; try { const m = await run(Object.fromEntries(f.map(([n,x])=>[n,x.i.value]))); if (m) err.textContent = m } catch(x){ err.textContent = x.code==='bad' ? 'Trenutna lozinka nije točna.' : errT(x) } sub.disabled = false }}, h('h2',{textContent:title}), mute(note), h('input',{type:'text',autocomplete:'username',value:window.racun.user().email,hidden:true,readOnly:true}), ...f.map(x=>x[1].el), err, h('div',{className:'row'}, sub, btn('Odustani',()=>$('dlg').close())))); if (!$('dlg').open) $('dlg').showModal() }
+const showCode = c => $('dlg').replaceChildren(codeCard(c,()=>$('dlg').close()));
+const passForm = () => secret('Promijeni lozinku','Na ostalim uređajima ćeš se morati ponovno prijaviti. Dobit ćeš i novi kod za oporavak.',[['old','Trenutna lozinka','current-password'],['next','Nova lozinka (barem 10 znakova)','new-password']],'Promijeni',async v=>{ const b = passBad(v.next); if (b) return b; showCode(await window.racun.password(v.old,v.next)) });
+const recForm = () => secret('Novi kod za oporavak','Stari kod prestaje vrijediti.',[['old','Trenutna lozinka','current-password']],'Napravi kod',async v=>showCode(await window.racun.recovery(v.old)));
+const delAccForm = () => secret('Obriši račun','Trajno se brišu račun i svi podaci na svim uređajima. Ovo se ne može vratiti. Ako želiš, prvo spremi kopiju.',[['old','Trenutna lozinka','current-password']],'Zauvijek obriši',async v=>{ await window.racun.remove(v.old); location.reload() });

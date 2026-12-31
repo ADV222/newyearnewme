@@ -16,7 +16,7 @@ function renderHome(root){
   if (inj.length) root.append(mute('Pazi na: '+inj.map(i=>i.title).join(', ')+'.'));
   { const g = goalBox(); if (g) root.append(g) }
   root.append(locked() ? h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')) : h('section',{}, h('h2',{textContent:'Kategorije'}), tiles()));
-  if (window.mojDanLokalno) root.append(window.mojDanLokalno(h,btn,sec,mute,toast));
+  if (window.racun) root.append(accountBox());
   else if (dl) root.append(sec('Kopija podataka', mute('Preuzmi sve što si upisao, npr. za prijenos u samostalnu aplikaciju.'), h('div',{className:'row'}, btn('Spremi kopiju',exportAll))));
   root.append(h('div',{className:'row'}, !wk && btn('Ispravi buđenje ('+settings.wakes[iso(new Date())]+')',()=>open('wake',iso(new Date()))), btn('Moji podaci i ciljevi',()=>{ V.wizOpen = true; V.wiz = null; go('home') })));
 }

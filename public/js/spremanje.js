@@ -1,19 +1,57 @@
-/* Lokalna verzija: podaci se spremaju samo u ovaj preglednik. */
+/* Spremanje: sve se odmah zapiše u preglednik, a zatim pošalje u bazu na računu. Radi i bez interneta, promjene pričekaju. */
 {
-  const KEY = 'moj-dan'; let docs = {}, cb = null;
-  const load = () => { try { docs = JSON.parse(localStorage.getItem(KEY)) || {} } catch(e){ docs = {} } };
-  const emit = () => cb && cb({docs:Object.entries(docs).map(([id,v])=>({id,data:()=>JSON.parse(JSON.stringify(v))})),metadata:{}});
-  const put = () => localStorage.setItem(KEY,JSON.stringify(docs));
+  const ANON = 'moj-dan', ACC = 'moj-dan-racun', enc = new TextEncoder();
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch(e){ return null } }, write = (k,v) => localStorage.setItem(k,JSON.stringify(v)), drop = k => { try { localStorage.removeItem(k) } catch(e){} };
+  let acc = read(ACC), cb = null, timer = null, busy = false, again = false, listeners = [];
+  const key = () => 'moj-dan:'+acc.id, box = () => { const b = read(key()); return b && b.docs ? b : {docs:{},rev:0,out:{},n:0} };
+  const emit = () => { if (!cb) return; const d = box().docs; cb({docs:Object.entries(d).map(([id,v])=>({id,data:()=>JSON.parse(JSON.stringify(v))})),metadata:{}}) };
+  const state = {text:'',ok:true}, say = (text,ok=true) => { state.text = text; state.ok = ok; listeners.forEach(f=>f(state)) };
+  const change = (id,v) => { const b = box(); if (v===null) delete b.docs[id]; else b.docs[id] = v; b.out[id] = b.n = (b.n||0)+1; write(key(),b); plan() };
+  const plan = (ms=900) => { clearTimeout(timer); timer = setTimeout(sync,ms) };
+  const api = async (path,body) => { const r = await fetch('/api/'+path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined}), j = await r.json().catch(()=>({})); if (!r.ok) throw Object.assign(new Error(j.error||'server'),{status:r.status,code:j.error||'server'}); return j };
+  async function sync(){
+    if (!acc || acc.expired) return false; if (busy){ again = true; return false } busy = true; clearTimeout(timer);
+    try {
+      let more = true, touched = false;
+      while (more){
+        const b = box(), sent = {}, changes = []; let size = 0;
+        for (const id of Object.keys(b.out)){ const data = id in b.docs ? JSON.stringify(b.docs[id]) : null; size += data ? data.length : 0; if (changes.length && (changes.length>=200 || size>9e5)) break; sent[id] = b.out[id]; changes.push({id,data}) }
+        if (changes.length) say('Spremam…');
+        const r = await api('sync',{user:acc.id,since:b.rev,changes}), c = box();
+        for (const id in sent) if (c.out[id]===sent[id]) delete c.out[id];
+        for (const d of r.docs){ if (d.id in c.out) continue; const old = d.id in c.docs ? JSON.stringify(c.docs[d.id]) : null; if (old===d.data) continue; touched = true; if (d.data===null) delete c.docs[d.id]; else c.docs[d.id] = JSON.parse(d.data) }
+        c.rev = r.rev; write(key(),c); more = r.more || Object.keys(c.out).length>0;
+      }
+      if (touched) emit(); const n = new Date(); say(`Sve je spremljeno online, ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`); return true;
+    } catch(e){
+      if (e.status===401 || e.status===409){ acc.expired = true; write(ACC,acc); say('Prijava je istekla. Osvježi stranicu i prijavi se ponovno.',false) }
+      else { const n = Object.keys(box().out).length; say(e.code==='full'?'Prostor na računu je pun, nove promjene ostaju samo ovdje.':e.status?'Online spremanje trenutno ne radi. Pokušavam ponovno.':n?`Nema interneta. Promjena na čekanju: ${n}.`:'Nema interneta. Radiš s podacima na uređaju.',false); plan(30000) }
+      return false;
+    } finally { busy = false; if (again){ again = false; plan(200) } }
+  }
+  addEventListener('storage',e=>{ if (acc && e.key===key()) emit(); if (e.key===ACC && !e.newValue) location.reload() });
+  addEventListener('online',()=>plan(200)); document.addEventListener('visibilitychange',()=>{ if (acc) document.hidden ? Object.keys(box().out).length && sync() : plan(200) });
+  setInterval(()=>{ if (acc && !document.hidden) sync() },60000);
   try { navigator.storage?.persist?.() } catch(e){}
-  load(); addEventListener('storage',e=>{ if (e.key===KEY){ load(); emit() } });
-  const col = {onSnapshot:f=>{ cb = f; emit() }, doc:id=>({set:async v=>{ load(); docs[id] = v; put() }, delete:async()=>{ load(); delete docs[id]; put() }})};
-  window.claude = {use:async n=>n==='db'?{collection:()=>col}:n==='user'?{id:async()=>'lokalno'}:null};
-  window.mojDanLokalno = (h,btn,sec,mute,toast,first) => {
-    const file = h('input',{id:'kopija',type:'file',accept:'.json,application/json',hidden:true,style:'display:none',onchange:async()=>{
-      try { const d = JSON.parse(await file.files[0].text()); if (!d || typeof d.settings!=='object') throw 0; docs = d; put(); location.reload() } catch(e){ toast('Ovo nije kopija iz aplikacije Moj dan.') } }});
-    if (first) return sec('Već koristiš Moj dan?', mute('Učitaj kopiju iz druge verzije i preskoči upoznavanje.'), h('div',{}, btn('Učitaj kopiju',()=>file.click()), file));
-    return sec('Kopija podataka', mute('Podaci su samo u ovom pregledniku. Povremeno spremi kopiju. Učitavanje kopije zamjenjuje sve što je sad upisano.'),
-      h('div',{className:'row'}, btn('Spremi kopiju',()=>{ load(); const a = h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(docs)],{type:'application/json'})),download:'Moj dan kopija.json'}); document.body.append(a); a.click(); a.remove() }), btn('Učitaj kopiju',()=>file.click()), file));
+
+  /* lozinka ne napušta uređaj: šalje se samo ključ izveden iz nje */
+  const derive = async (email,pass) => { const salt = await crypto.subtle.digest('SHA-256',enc.encode('moj-dan|v1|'+email.trim().toLowerCase())), k = await crypto.subtle.importKey('raw',enc.encode(pass.normalize('NFKC')),'PBKDF2',false,['deriveBits']), b = await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},k,256); return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') };
+  const enter = r => { acc = r.user; write(ACC,acc) };
+  const anon = () => { const d = read(ANON); return d && Object.keys(d).some(k=>k!=='settings') || d?.settings?.name ? d : null };
+  const adopt = (d,replace) => { const b = box(); if (replace) for (const id in b.docs) if (!(id in d)){ delete b.docs[id]; b.out[id] = b.n = (b.n||0)+1 } for (const id in d) if (/^[\w-]{1,100}$/.test(id) && (replace || !(id in b.docs))){ b.docs[id] = d[id]; b.out[id] = b.n = (b.n||0)+1 } write(key(),b) };
+  const col = {onSnapshot:f=>{ cb = f; emit() }, doc:id=>({set:async v=>change(id,v), delete:async()=>change(id,null)})};
+  window.claude = {use:async n=>n==='db'?{collection:()=>col}:n==='user'?{id:async()=>acc.id}:null};
+  window.racun = {
+    user:()=>acc, state, on:f=>{ listeners = [f] }, sync, anon, adopt, dropAnon:()=>drop(ANON), empty:()=>!Object.keys(box().docs).length, pending:()=>Object.keys(box().out).length, docs:()=>box().docs,
+    register:async(email,pass)=>{ const r = await api('register',{email,key:await derive(email,pass)}); enter(r); return r.code },
+    login:async(email,pass)=>{ enter(await api('login',{email,key:await derive(email,pass)})) },
+    reset:async(email,code,pass)=>{ const r = await api('reset',{email,code,next:await derive(email,pass)}); enter(r); return r.code },
+    password:async(old,pass)=>(await api('password',{key:await derive(acc.email,old),next:await derive(acc.email,pass)})).code,
+    recovery:async pass=>(await api('recovery',{key:await derive(acc.email,pass)})).code,
+    remove:async pass=>{ await api('delete',{key:await derive(acc.email,pass)}); window.racun.clear() },
+    logout:async()=>{ await api('logout',{}).catch(()=>{}); window.racun.clear() },
+    clear:()=>{ clearTimeout(timer); if (acc) drop(key()); acc = null; for (const k of [ACC,'moj-dan-google-racun','moj-dan-drive']) drop(k) },
+    known:async()=>{ if (acc) return !acc.expired; try { enter(await api('me')); return true } catch(e){ return false } }
   };
 }
 /* Google Drive bez Claudea. Client ID nije tajna; Client secret se ovdje nikad ne upisuje. */
