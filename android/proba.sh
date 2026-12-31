@@ -1,6 +1,7 @@
 #!/bin/bash
 # proba na emulatoru; podsjetnik se čeka s ugašenom aplikacijom
 set -x
+adb shell settings put global hide_error_dialogs 1; sleep 30; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell service call alarm 3 s16 Europe/Zagreb >/dev/null; adb shell cmd uimode night ${1:-no}; adb shell getprop persist.sys.timezone; adb shell date
 P=hr.mojdan.app; adb install -r android/app/build/outputs/apk/debug/app-debug.apk; adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
