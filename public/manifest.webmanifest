@@ -1,0 +1,17 @@
+{
+  "name": "Moj dan",
+  "short_name": "Moj dan",
+  "description": "Osobni organizator dana",
+  "lang": "hr",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b63f6",
+  "icons": [
+    { "src": "/icons/ikona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/ikona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/ikona-maska-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
