@@ -18,7 +18,7 @@ jobs:
       - name: Izračun i izrada
         run: |
           mkdir -p out && node android/fixtures.js && export KLJUC=$(node android/seed.mjs key)
-          cd android && gradle --console=plain -q testReleaseUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
+          cd android && gradle --console=plain -q testReleaseUnitTest assembleRelease assembleDebug assembleDebugAndroidTest || { grep -hA3 '<failure' app/build/test-results/*/*.xml | cut -c1-1500 | sed 's/^/ISPIS /'; exit 1; }
           S=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); $S/zipalign -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk ../out/moj-dan-nepotpisan.apk; cp $S/lib/apksigner.jar ../out/
         env: { TZ: Europe/Zagreb }
       - name: Lokalni poslužitelj
