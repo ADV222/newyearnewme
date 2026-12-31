@@ -18,6 +18,7 @@ function clMonth(root,key,filt){
     g.append(h('button',{type:'button',className:(k===key?'sel ':'')+(k===t?'tod ':'')+(k.slice(0,7)!==m?'oth':''),ariaLabel:DAYL[D(k).getDay()]+' '+long(k)+(l.length?', '+stvari(l.length):''),onclick:()=>pickDay(k)}, h('b',{textContent:D(k).getDate()}),
       ...l.slice(0,max).map(i=>h('i',{className:i.cat+(i.done?' ok':'')}, wide() ? i.it.title : '')), wide() && l.length>max && h('small',{textContent:'još '+(l.length-max)})));
   }
+  if (!wide()){ return void root.append(h('div',{className:'cblock'}, h('div',{className:'sp'}, h('div',{}, h('span',{textContent:f.getFullYear()+'.'}), h('h2',{textContent:MONN[f.getMonth()]})), h('div',{className:'row nw'}, V.offset!==0 || m!==t.slice(0,7) ? btn('Danas',()=>pickDay(t)) : null, ibtn('l','Prethodni mjesec',()=>move(-1)), ibtn('r','Sljedeći mjesec',()=>move(1)))), g), filt, agenda(key)) }
   root.append(clHead(MONN[f.getMonth()]+' '+f.getFullYear()+'.',()=>move(-1),()=>move(1),'mjesec'), h('div',{className:'two col'}, h('div',{className:'col',style:'gap:14px'}, h('div',{className:'card',style:'padding:12px 8px'}, g), filt), agenda(key)));
 }
 function clRows(k){ const d = dayData(k,carried(k)); return [...(k<today()?dayItems(k).filter(i=>!i.done&&i.s!=null).map(i=>({i,s:i.s,e:i.s+i.dur})):d.rows), ...d.done.filter(i=>i.s!=null).map(i=>({i,s:i.s,e:i.s+i.dur,done:true}))].filter(r=>inF(r.i.cat)).sort((a,b)=>a.s-b.s) }

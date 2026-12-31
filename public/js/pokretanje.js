@@ -13,10 +13,11 @@ function render(){
   if ([...root.querySelectorAll('video')].some(v=>!v.paused)) return;
   if (hello && $('wiz')) return;
   if (V.tab==='deal' && !deal) V.tab = 'home'; if (V.tab==='live' && !L) V.tab = 'tr';
-  const lock = !hello && locked(); if (lock && V.tab!=='deal' && V.tab!=='live') V.tab = 'home';
-  $('nav').hidden = hello; $('fab').hidden = hello || lock || !['home','ob','cl','ps'].includes(V.tab);
-  $('nav').replaceChildren(...[['home','Početna'],['tr','Trening'],['ed','Edukacija'],['ps','Posao'],['ob','Obaveze'],['cl','Kalendar']].map(([k,n])=>{ const off = lock && k!=='home', b = h('button',{type:'button',className:off?'off':'',onclick:()=>{ if (off) return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr') V.log = null; if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }}, svg(k), n); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')); if (off) b.setAttribute('aria-disabled','true'); return b }));
-  const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,cl:renderCl,ps:renderPs,deal:renderDeal}[V.tab])(view);
+  const lock = !hello && locked(); if (lock && !['deal','live','rac'].includes(V.tab)) V.tab = 'home';
+  $('nav').hidden = hello; $('fab').hidden = hello || lock || !['ob','cl','ps'].includes(V.tab);
+  $('nav').replaceChildren(...[['home','Početna'],['tr','Trening'],['ed','Edukacija'],['ps','Posao'],['ob','Obaveze'],['cl','Kalendar']].map(([k,n])=>{ const off = lock && k!=='home', b = h('button',{type:'button',className:off?'off':'',onclick:()=>{ if (off) return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr') V.log = null; if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }}, svg(k), h('span',{textContent:n})); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')); if (off) b.setAttribute('aria-disabled','true'); return b }));
+  const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,cl:renderCl,ps:renderPs,rac:renderRac,deal:renderDeal}[V.tab])(view);
+  document.body.classList.toggle('calon',V.tab==='cl'&&V.cview==='mjesec'&&!wide());
   document.body.classList.toggle('pson',V.tab==='ps'&&!hello);
   root.replaceChildren(...(status?[h('p',{className:'warn',role:'alert',textContent:status})]:[]), ...[...view.childNodes].filter(n=>n.nodeType===1));
   drawBar(); document.body.classList.toggle('haslive',!$('livebar').hidden);
