@@ -1,0 +1,13 @@
+{
+ "dnevni obavljen": true,
+ "zadatak obavljen": true,
+ "novi termin": true,
+ "pročitano": true,
+ "postavke netaknute": true,
+ "poslovni zadatak netaknut": true,
+ "hrana upisana": true,
+ "mjerenje rada": true,
+ "korak obavljen": true,
+ "lekcija prođena": true,
+ "trening upisan": true
+}
