@@ -35,7 +35,7 @@ class FlowTest {
         scrollTo(By.text(Pattern.compile("Spremi"))).click(); dev.wait(Until.findObject(By.text("Svejedno spremi")), 2500)?.click(); scrollTo(By.textStartsWith("Kava s Anom")); shot("dodano")
         find(By.desc("Kalendar")).click(); shot("kalendar"); tap("Što slijedi"); shot("slijedi")
         find(By.desc("Obaveze")).click(); scrollTo(By.text("Presloži dan")).click(); find(By.text("Što s ostalim?")); shot("dogovor"); dev.pressBack()
-        scrollTo(By.textStartsWith("Noge")).click(); tap("Odradio sam"); type("Stvarno trajalo (min)", "50"); shot("trening"); scrollTo(By.text("Spremi")).click()
+        scrollTo(By.textStartsWith("Noge")).click(); tap("Odradio sam"); type("Stvarno trajalo (min)", "50"); shot("trening"); val sp = By.text("Spremi"); find(sp).click(); if (dev.wait(Until.gone(sp), 4000) != true) { shot("nije_spremljeno"); throw AssertionError("Spremi ne radi") }; shot("nakon_treninga")
         find(By.desc("Početna")).click(); repeat(6) { dev.swipe(dev.displayWidth / 2, dev.displayHeight / 3, dev.displayWidth / 2, (dev.displayHeight * .8).toInt(), 15) }; find(By.desc("Postavke")).click(); find(By.text("Podsjetnici")); shot("postavke"); scrollTo(By.text("Pošalji probni podsjetnik")).click()
         dev.openNotification(); find(By.text("Podsjetnici rade")); shot("obavijest"); dev.pressBack(); dev.pressHome()
         assertNull(Store.account.value?.takeIf { it.expired }); Thread.sleep(4000)
