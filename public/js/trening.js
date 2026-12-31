@@ -23,7 +23,7 @@ function renderHome(root){
   { const n = !L && !lock && d.rows.find(r=>r.i.cat==='tr'); if (n) root.append(h('div',{className:'row'}, btn('Pokreni trening: '+n.i.it.title,()=>startLive({plan:n.i.id,key:t}),'p'))) }
   { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
   { const x = goalBox(); if (x) root.append(x) }
-  root.append(lock ? h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')) : h('section',{style:'gap:14px'}, h('h2',{textContent:'Kategorije'}), tiles()));
+  if (lock) root.append(h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')));
   if (full===root) return;
   /* široki ekran: kalendar, raspored i što slijedi stoje uz početnu */
   const free_ = f => lock ? toast('Prvo klikni „Pročitao sam“.') : f(), next = [1,2,3,4,5].map(n=>addDays(t,n)).map(k=>[k,agList(k)]).filter(x=>x[1].length).slice(0,3), dl2 = dailies(t);
