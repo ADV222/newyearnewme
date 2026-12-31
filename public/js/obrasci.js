@@ -1,7 +1,7 @@
 /* ---- obrasci ---- */
 const drafts = {}; let lastAdd = null;
 const dkey = c => c && c[0]+':'+(c[1]?.id||c[1]?.kind||c[1]?.plan||(typeof c[1]==='string'?c[1]:''));
-const isAdd = c => c && ['item','sched','daily','plan'].includes(c[0]) && !c[1]?.id;
+const isAdd = c => c && ['item','sched','daily','plan','wtask'].includes(c[0]) && !c[1]?.id;
 function form(title, fields, onSave, o={}){
   const dlg = $('dlg'), inp = {}, elOf = {}, me = cur, key = dkey(cur), dr = drafts[key], err = h('div',{className:'warn',role:'alert'}), info = h('p',{style:'font-weight:600'}); let ack = null;
   const sub = h('button',{textContent:o.label||'Spremi',className:'p',style:'flex:1'});
@@ -23,7 +23,7 @@ function form(title, fields, onSave, o={}){
   const f = h('form',{noValidate:true,oninput:touch,onchange:()=>{ touch(); if (o.check) showWarn() },onsubmit:ev=>{ ev.preventDefault();
     if (o.check){ const w = showWarn(); if (w && w!==ack){ ack = w; sub.textContent = 'Svejedno spremi'; return } }
     const msg = onSave(read()); if (msg) err.textContent = msg; else { delete drafts[key]; if (cur===me && f.isConnected) dlg.close() } }},
-    h('h2',{textContent:title}), dr && h('div',{className:'sp'}, mute('Nastavljaš gdje si stao.'), btn('Ispočetka',()=>{ delete drafts[key]; isAdd(me) ? open('pick') : open(...me) })), o.note && mute(o.note), ...els, o.info && info, o.extra, err, h('div',{className:'row'}, sub, btn('Odustani',()=>{ delete drafts[key]; dlg.close() })));
+    h('h2',{textContent:title}), dr && h('div',{className:'sp'}, mute('Nastavljaš gdje si stao.'), btn('Ispočetka',()=>{ delete drafts[key]; isAdd(me) && me[0]!=='wtask' ? open('pick') : open(...me) })), o.note && mute(o.note), ...els, o.info && info, o.extra, err, h('div',{className:'row'}, sub, btn('Odustani',()=>{ delete drafts[key]; dlg.close() })));
   if (inp.title && !Array.isArray(inp.title)) for (const k in inp) if (inp[k].onTitle){ const go = () => inp[k].onTitle(inp.title.value||''); inp.title.addEventListener('input',go); go() }
   refresh(); dlg.replaceChildren(f); if (!dlg.open) dlg.showModal();
 }
@@ -33,7 +33,7 @@ function itemForm(it){
   const k = it.kind, make = v => ({...it,...v,id:it.id,dur:+v.dur,min:Math.max(1,Math.min(+(v.min||v.dur),+v.dur)),prio:+(v.prio||2)});
   form(it.id?'Uredi':{routine:'Nova rutina',task:'Novi zadatak',event:'Novi termin'}[k], [
     {name:'title',label:'Naziv',value:it.title},
-    {name:'cat',half:1,label:'Kategorija',options:[['ob','Obaveze'],['ed','Edukacija'],['tr','Trening']],value:catOf({title:'',...it})}, {name:'dur',half:1,label:'Trajanje (min)',type:'number',value:it.dur||30},
+    {name:'cat',half:1,label:'Kategorija',options:[['ob','Obaveze'],['ps','Posao'],['ed','Edukacija'],['tr','Trening']],value:catOf({title:'',...it})}, {name:'dur',half:1,label:'Trajanje (min)',type:'number',value:it.dur||30},
     flexField(it.id?flexOf(it):it.flex||(k==='event'?'no':'yes')),
     k!=='routine' && {name:'date',half:1,label:k==='task'?'Od kojeg dana':'Datum',type:'date',value:it.date||addDays(today(),V.offset)},
     {name:'time',half:k!=='routine',label:k==='event'?'Vrijeme':'Vrijeme (prazno = samo nađe)',type:'time',value:it.time},
@@ -104,7 +104,7 @@ function workForm(){
   const n = new Date(), key = today();
   form('Uletio mi posao', [{name:'title',label:'Što',value:'Posao'}, {name:'time',half:1,label:'Od',type:'time',value:fmt(n.getHours()*60+n.getMinutes())}, {name:'hours',half:1,label:'Koliko sati',type:'number',value:2}], v=>{
     const dur = Math.round(num(v.hours)*60); if (!v.time || !(dur>0 && dur<=960)) return 'Upiši početak i trajanje.';
-    save({id:newId(),kind:'event',cat:'ob',flex:'no',title:v.title||'Posao',time:v.time,dur,date:key}); startDeal(key,'work');
+    save({id:newId(),kind:'event',cat:'ps',flex:'no',title:v.title||'Posao',time:v.time,dur,date:key}); startDeal(key,'work');
   });
 }
 function dailyForm(it={}){
@@ -123,7 +123,7 @@ const sheet = (title,...k) => { $('dlg').replaceChildren(h('div',{className:'pic
 const big = (t,s,fn) => h('button',{type:'button',onclick:fn}, t, s && h('small',{textContent:s}));
 function pickForm(){
   sheet('Što dodaješ?', big('Termin','Točan datum i sat',()=>open('item',{kind:'event'})), big('Zadatak','Jednom, program mu može sam naći vrijeme',()=>open('item',{kind:'task'})),
-    big('Rutina','Ponavlja se na dane koje odabereš',()=>open('item',{kind:'routine'})), big('Trening','Odaberi složeni trening, dan i vrijeme',()=>open('sched',{})), big('Dnevni zadatak','Samo kvačica, bez vremena',()=>open('daily')));
+    big('Rutina','Ponavlja se na dane koje odabereš',()=>open('item',{kind:'routine'})), big('Trening','Odaberi složeni trening, dan i vrijeme',()=>open('sched',{})), big('Poslovni zadatak','S projektom, rokom i koracima',()=>open('wtask',{kind:'task'})), big('Dnevni zadatak','Samo kvačica, bez vremena',()=>open('daily')));
 }
 function infoForm({id,key,s,e}){
   const i = dayItems(key).find(x=>x.id===id); if (!i) return $('dlg').close();
@@ -133,4 +133,4 @@ function infoForm({id,key,s,e}){
     !i.done && big('Pomakni',null,()=>open('move',{id,key})), big('Uredi',i.it.kind==='routine'?'Mijenja sva ponavljanja':null,()=>edit(i.it)),
     !i.done && big('Otkaži',i.it.kind==='routine'?'Samo za ovaj dan':null,close(()=>applyRows(key,[{id,a:'cancel'}]))));
 }
-const edit = it => it.kind==='daily' ? open('daily',it) : it.kind==='routine'&&catOf(it)==='tr' ? open('plan',it) : open('item',it);
+const edit = it => it.kind==='task'&&it.cat==='ps' ? open('wtask',it) : it.kind==='daily' ? open('daily',it) : it.kind==='routine'&&catOf(it)==='tr' ? open('plan',it) : open('item',it);

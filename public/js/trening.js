@@ -11,6 +11,7 @@ function renderHome(root){
   { const a = askReady(); if (a) root.append(a); for (const i of d.all) if (i.cat==='tr'){ const c = !rdy(t,i.id)?.ok && injAsk(i); if (c) root.append(c) } }
   if (left.length || d.out.length) root.append(h('section',{}, h('div',{className:'card',style:'gap:0'}, ...left.slice(0,8).map(r=>h('div',{className:'mini '+r.i.cat}, h('span',{className:'num',textContent:fmt(r.s)}), h('i'), h('div',{}, h('b',{textContent:r.i.it.title}), h('span',{className:'mute',textContent:mins(r.e-r.s)})))),
     left.length>8 && mute('i još '+(left.length-8)), d.out.length>0 && h('p',{className:'warn',textContent:'Ne stane: '+d.out.map(i=>i.it.title).join(', ')}), clashN>0 && h('p',{className:'warn',textContent:'Neke se stvari preklapaju, pogledaj Obaveze.'}))));
+  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length; if (w.length) root.append(mute('Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.')) }
   const dl = dailies(t); if (dl.length) root.append(mute(`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`));
   if (inj.length) root.append(mute('Pazi na: '+inj.map(i=>i.title).join(', ')+'.'));
   { const g = goalBox(); if (g) root.append(g) }
@@ -28,7 +29,7 @@ function tiles(){
   const tile = (c,name,s,fn) => h('button',{type:'button',className:c,disabled:!fn,onclick:fn}, svg(c), h('span',{}, h('b',{textContent:name}), h('small',{textContent:s})));
   return h('div',{className:'tiles'},
     tile('tr','Trening',n('tr')?'Danas te čeka '+d.rows.find(r=>r.i.cat==='tr').i.it.title:'Dnevnik, kalorije, san',()=>go('tr')), tile('ed','Edukacija',n('ed')?'Danas planirano: '+n('ed'):'Teme, tekst i videa',()=>go('ed')),
-    tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')), tile('cl','Kalendar','Mjesec, tjedan i što slijedi',()=>{ V.offset = 0; V.month = null; go('cl') }), tile('dn','Dnevnik','Dolazi kasnije'));
+    tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')), tile('cl','Kalendar','Mjesec, tjedan i što slijedi',()=>{ V.offset = 0; V.month = null; go('cl') }), tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }), tile('dn','Dnevnik','Dolazi kasnije'));
 }
 
 /* ---- trening ---- */

@@ -1,5 +1,5 @@
 /* Rad bez interneta: uvijek prvo pokušava mrežu, pa nova verzija stiže čim je objaviš. */
-const CACHE = 'moj-dan-v1';
+const CACHE = 'moj-dan-v2';
 const FILES = [
   "/",
   "/css/stil.css",
@@ -23,6 +23,7 @@ const FILES = [
   "/js/edukacija.js",
   "/js/obaveze.js",
   "/js/kalendar.js",
+  "/js/posao.js",
   "/js/pokretanje.js"
 ];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

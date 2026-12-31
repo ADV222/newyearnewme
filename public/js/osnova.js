@@ -18,7 +18,7 @@ const stvari = n => n+' '+(n%10===1&&n%100!==11?'stvar':'stvari');
 const num = v => +String(v).replace(',','.');
 const newId = () => 'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const P = {home:'<path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>', tr:'<path d="M3 10v4M6.500 7v10M17.500 7v10M21 10v4M6.500 12h11"/>', ed:'<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
-  ob:'<path d="M4 6.500l1.500 1.500L8 5M4 12.500l1.500 1.500L8 11M4 18.500l1.500 1.500L8 17M12 6.500h8M12 12.500h8M12 18.500h8"/>', up:'<path d="M6 14l6-6 6 6"/>', down:'<path d="M6 10l6 6 6-6"/>', grip:'<path d="M5 9h14M5 15h14"/>', plus:'<path d="M12 5v14M5 12h14"/>', cl:'<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4M16 3v4M3 10.500h18"/>', dn:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4"/>', l:'<path d="M15 5l-7 7 7 7"/>', r:'<path d="M9 5l7 7-7 7"/>', ok:'<path d="M5 12.500l4.500 4.500L19 7.500"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>'};
+  ps:'<rect x="3" y="7" width="18" height="13" rx="3.500"/><path d="M9 7V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V7M3 12.500h18M12 11.500v2"/>', ob:'<path d="M4 6.500l1.500 1.500L8 5M4 12.500l1.500 1.500L8 11M4 18.500l1.500 1.500L8 17M12 6.500h8M12 12.500h8M12 18.500h8"/>', up:'<path d="M6 14l6-6 6 6"/>', down:'<path d="M6 10l6 6 6-6"/>', grip:'<path d="M5 9h14M5 15h14"/>', plus:'<path d="M12 5v14M5 12h14"/>', cl:'<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4M16 3v4M3 10.500h18"/>', dn:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4"/>', l:'<path d="M15 5l-7 7 7 7"/>', r:'<path d="M9 5l7 7-7 7"/>', ok:'<path d="M5 12.500l4.500 4.500L19 7.500"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>'};
 const svg = n => { const s = h('span'); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>'; return s.firstChild };
 const ibtn = (n,label,fn) => h('button',{type:'button',className:'i',ariaLabel:label,onclick:fn}, svg(n));
 const check = (done,label,fn) => h('button',{type:'button',className:'ck',ariaLabel:(done?'Vrati: ':'Obavljeno: ')+label,onclick:fn}, h('span',{},svg('ok')));
@@ -59,7 +59,7 @@ function usualWake(except){
 const slept = key => settings.sleeps?.[key] && settings.wakes[key] ? (hm(settings.wakes[key])-hm(settings.sleeps[key])+1440)%1440 : null;
 
 /* ---- stavke dana ---- */
-const CAT = {tr:'Trening',ed:'Edukacija',ob:'Obaveze'};
+const CAT = {tr:'Trening',ed:'Edukacija',ps:'Posao',ob:'Obaveze'};
 const FLEX = {no:'Neodgodivo',maybe:'Potencijalno odgodivo',yes:'Odgodivo'};
 const catOf = it => it.cat || (/^Učenje:/.test(it.title)?'ed':'ob');
 const flexOf = it => it.flex || (it.kind==='event'||it.time?'no':'yes');
@@ -75,7 +75,7 @@ function dayItems(key){
       if (o && 'time' in o) time = o.time; fx = o?.flex; done = !!it.done?.[key]; if (!done && key<today() && key<bornOn(it)) continue;
     } else if (it.kind==='event'){ if (it.date!==key || it.cancelled) continue; done = !!it.done?.[key] }
     else if (it.kind==='task'){
-      if (it.cancelled || !(it.doneOn ? it.doneOn===key : isToday ? it.date<=key : it.date===key)) continue;
+      if (it.cancelled || !(it.doneOn ? it.doneOn===key : it.date && (isToday ? it.date<=key : it.date===key))) continue;
       if (it.date!==key) time = ''; done = !!it.doneOn;
     } else continue;
     let s = time ? hm(time) : null; if (s!=null && s<240) s += 1440;
@@ -133,7 +133,7 @@ function applyRows(key, rows, extraBefore){
       if (it.kind==='routine') ovSet(key,r.id,{...(ov(key)[r.id]||{}),time:r.time||''}); else Object.assign(get(r.id),{date:key,time:r.time||''}) }
     if (r.a==='day'){ text.push(`${it.title}: ${short(r.date)}${r.time?' u '+r.time:''}`);
       if (it.kind==='routine'){ ovSet(key,r.id,{skip:true}); ovSet(r.date,r.id,{add:true,time:r.time||'',flex:ov(key)[r.id]?.flex||flexOf(it)}) } else Object.assign(get(r.id),{date:r.date,time:r.time||''}) }
-    if (r.a==='cancel'){ text.push(`${it.title}: otkazano`); if (it.kind==='routine') ovSet(key,r.id,{skip:true}); else get(r.id).cancelled = key }
+    if (r.a==='cancel'){ text.push(`${it.title}: otkazano`); if (it.kind==='routine') ovSet(key,r.id,{skip:true}); else if (it.kind==='task' && it.cat==='ps') Object.assign(get(r.id),{date:'',time:''}); else get(r.id).cancelled = key }
   }
   if (!text.length) return 0;
   for (const id in touched) before.push({id,doc:items[id]||null});
@@ -145,6 +145,7 @@ const undoBox = () => { const u = items.undo; return u && u.date===today() && h(
 function toggle(i){
   const {it,key} = i;
   if (i.cat==='tr' && !i.done) return open('log',{plan:it.id,key});
+  if (it.kind==='task' && it.cat==='ps') return wDone(it,key);
   if (it.kind==='task') save({...it, doneOn:it.doneOn?null:key}); else save({...it, done:{...(it.done||{}),[key]:!it.done?.[key]}});
 }
 

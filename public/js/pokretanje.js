@@ -1,8 +1,8 @@
 /* ---- pokretanje ---- */
-const F = {pick:pickForm,sched:schedForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
+const F = {pick:pickForm,sched:schedForm,wtask:wtaskForm,wsched:wschedForm,wproj:wprojForm,wgoal:wgoalForm,wtime:wtimeForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
 function open(name,arg){ cur = [name,arg]; F[name](arg) }
 $('dlg').addEventListener('close',()=>{ if (!$('dlg').open) cur = null });
-const openAdd = () => { if (!['ob','cl'].includes(V.tab)) V.offset = 0; lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
+const openAdd = () => { if (!['ob','cl'].includes(V.tab)) V.offset = 0; V.tab==='ps' ? open('wtask',{kind:'task',project:V.wp||''}) : lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
 $('fab').onclick = openAdd;
 const dismiss = () => { if (isAdd(cur) && drafts[dkey(cur)]) lastAdd = cur; $('dlg').close() };
 { const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target===$('dlg') && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) }; let down = false; $('dlg').addEventListener('pointerdown',e=>{ down = out(e) }); $('dlg').addEventListener('click',e=>{ if (down && out(e)) dismiss(); down = false }); $('dlg').addEventListener('cancel',e=>{ e.preventDefault(); dismiss() }) }
@@ -14,9 +14,9 @@ function render(){
   if (hello && $('wiz')) return;
   if (V.tab==='deal' && !deal) V.tab = 'home'; if (V.tab==='live' && !L) V.tab = 'tr';
   const lock = !hello && locked(); if (lock && V.tab!=='deal' && V.tab!=='live') V.tab = 'home';
-  $('nav').hidden = hello; $('fab').hidden = hello || lock || !['home','ob','cl'].includes(V.tab);
-  $('nav').replaceChildren(...[['home','Početna'],['tr','Trening'],['ed','Edukacija'],['ob','Obaveze'],['cl','Kalendar']].map(([k,n])=>{ const off = lock && k!=='home', b = h('button',{type:'button',className:off?'off':'',onclick:()=>{ if (off) return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr') V.log = null; if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }}, svg(k), n); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')); if (off) b.setAttribute('aria-disabled','true'); return b }));
-  const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,cl:renderCl,deal:renderDeal}[V.tab])(view);
+  $('nav').hidden = hello; $('fab').hidden = hello || lock || !['home','ob','cl','ps'].includes(V.tab);
+  $('nav').replaceChildren(...[['home','Početna'],['tr','Trening'],['ed','Edukacija'],['ps','Posao'],['ob','Obaveze'],['cl','Kalendar']].map(([k,n])=>{ const off = lock && k!=='home', b = h('button',{type:'button',className:off?'off':'',onclick:()=>{ if (off) return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr') V.log = null; if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }}, svg(k), n); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')); if (off) b.setAttribute('aria-disabled','true'); return b }));
+  const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,cl:renderCl,ps:renderPs,deal:renderDeal}[V.tab])(view);
   root.replaceChildren(...(status?[h('p',{className:'warn',role:'alert',textContent:status})]:[]), ...[...view.childNodes].filter(n=>n.nodeType===1));
   drawBar(); document.body.classList.toggle('haslive',!$('livebar').hidden);
   if (back && !hello){ const f = back; back = null; try { open(f.cur[0],f.cur[1]??undefined) } catch(e){} }

@@ -1,6 +1,6 @@
 # Moj dan
 
-Osobni organizator dana: trening, edukacija, obaveze i kalendar. Obična statična stranica, bez builda i bez servera.
+Osobni organizator dana: trening, edukacija, posao, obaveze i kalendar. Obična statična stranica, bez builda i bez servera.
 
 ## 1. GitHub
 
@@ -57,6 +57,7 @@ Svaka promjena na grani `main` nakon toga se objavi sama.
 - `public/css/stil.css`: boje i izgled
 - `public/js/podaci.js`: popis vježbi, hrane, suplemenata i sportova
 - `public/js/savjeti.js`: savjeti tijekom odmora
+- `public/js/posao.js`: projekti, ciljevi, zadaci, ploča i vrijeme
 - `public/js/postavke.js`: Google Client ID
 - `public/_headers`: sigurnosna zaglavlja
 - `public/sw.js`: rad bez interneta. Kad dodaš novu datoteku, dopiši je u `FILES`.
