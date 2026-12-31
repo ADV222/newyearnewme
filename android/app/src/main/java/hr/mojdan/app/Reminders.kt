@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
 
 class App : Application() {
     override fun onCreate() {
-        super.onCreate(); Store.init(this); Reminders.channels(this)
+        super.onCreate(); Popis.load(assets.open("popis.json").use { String(it.readBytes()) }); Store.init(this); Reminders.channels(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("sinkronizacija", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
     }
@@ -42,7 +42,7 @@ class SyncWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
 }
 
 object Reminders {
-    const val DAN = "obaveze"; const val JUTRO = "pregled"
+    const val DAN = "obaveze"; const val JUTRO = "pregled"; const val ODMOR = "odmor"; const val TEKE = "trening"
     private const val MAX = 60
     private fun prefs(c: Context) = c.getSharedPreferences("podsjetnici", Context.MODE_PRIVATE)
     fun on(c: Context) = prefs(c).getBoolean("on", true)
@@ -53,7 +53,9 @@ object Reminders {
 
     fun channels(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
         NotificationChannel(DAN, "Podsjetnici", NotificationManager.IMPORTANCE_HIGH).apply { description = "Prije svake obaveze s upisanim vremenom" },
-        NotificationChannel(JUTRO, "Jutarnji pregled", NotificationManager.IMPORTANCE_DEFAULT)))
+        NotificationChannel(JUTRO, "Jutarnji pregled", NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel(ODMOR, "Kraj odmora", NotificationManager.IMPORTANCE_HIGH).apply { description = "Kad na treningu završi odmor između serija"; enableVibration(true); vibrationPattern = longArrayOf(0, 200, 100, 200, 100, 300) },
+        NotificationChannel(TEKE, "Trening u tijeku", NotificationManager.IMPORTANCE_LOW)))
 
     private fun pend(c: Context, slot: Int, i: Intent?): PendingIntent? = PendingIntent.getBroadcast(c, slot, i ?: Intent(c, ReminderReceiver::class.java).setAction("podsjetnik"), (if (i == null) PendingIntent.FLAG_NO_CREATE else PendingIntent.FLAG_UPDATE_CURRENT) or PendingIntent.FLAG_IMMUTABLE)
     private fun set(c: Context, at: Instant, p: PendingIntent) { val am = c.getSystemService(AlarmManager::class.java)
@@ -70,6 +72,21 @@ object Reminders {
         }
         while (slot < MAX) pend(c, slot++, null)?.let { am.cancel(it); it.cancel() }
     }
+    /** Odmor između serija: brojač u obavijestima i alarm na kraju, radi i sa zaključanim mobitelom. */
+    private var restEnd = 0L
+    @Synchronized fun rest(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java); val nm = NotificationManagerCompat.from(c); val l = Store.data.value.items["live"]?.let { Live(it) }; val r = l?.rest; val end = if (r == null || l.paused || r.on("rang")) 0L else r.optLong("end")
+        if (l == null) { nm.cancel("teke", 1); nm.cancel("odmor", 1) }
+        if (end == restEnd && l != null) return; restEnd = end
+        val i = Intent(c, ReminderReceiver::class.java).setAction("odmor").putExtra("end", end); val p = PendingIntent.getBroadcast(c, 9001, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        if (l == null || end <= System.currentTimeMillis()) { am.cancel(p); nm.cancel("teke", 1); return }
+        nm.cancel("odmor", 1)
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setAlarmClock(AlarmManager.AlarmClockInfo(end, open(c)), p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, p)
+        post(c, "teke", NotificationCompat.Builder(c, TEKE).setContentTitle("Odmor").setContentText(nextTxt(l)).setWhen(end).setUsesChronometer(true).setChronometerCountDown(true).setOngoing(true).setSilent(true))
+    }
+    private fun nextTxt(l: Live) = l.next?.let { (i, k) -> "Slijedi: ${l.exs[i].n}, serija ${k + 1}" } ?: "Zadnja serija je gotova"
+    fun restOver(c: Context, end: Long) { val l = Store.data.value.items["live"]?.let { Live(it) } ?: return; if (l.paused || l.rest?.optLong("end") != end) return; NotificationManagerCompat.from(c).cancel("teke", 1)
+        post(c, "odmor", NotificationCompat.Builder(c, ODMOR).setContentTitle("Odmor je gotov, kreni!").setContentText(nextTxt(l)).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM).setTimeoutAfter(60_000)) }
     fun clear(c: Context) = NotificationManagerCompat.from(c).cancelAll()
 
     private fun open(c: Context) = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
@@ -99,6 +116,7 @@ class ReminderReceiver : BroadcastReceiver() {
         when (i.action) {
             "podsjetnik", "ponovno" -> { Reminders.show(c, i); if (i.action == "podsjetnik") Reminders.schedule(c) }
             "kasnije" -> Reminders.later(c, i)
+            "odmor" -> Reminders.restOver(c, i.getLongExtra("end", 0))
             "gotovo" -> { val id = i.getStringExtra("id") ?: return; val key = i.getStringExtra("key") ?: return
                 if (Store.data.value.dayItems(key).none { it.id == id && !it.done }) return
                 Store.apply(Store.data.value.toggle(id, key)); val p = goAsync(); CoroutineScope(Dispatchers.IO).launch { try { withTimeoutOrNull(8000) { Store.sync() } } finally { p.finish() } } }
@@ -107,5 +125,5 @@ class ReminderReceiver : BroadcastReceiver() {
 }
 
 class RescheduleReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { if (i.action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) { Store.init(c); Reminders.schedule(c) } }
+    override fun onReceive(c: Context, i: Intent) { if (i.action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) { Store.init(c); Reminders.schedule(c); Reminders.rest(c) } }
 }

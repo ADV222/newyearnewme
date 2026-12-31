@@ -42,6 +42,7 @@ val BLUE = Brush.linearGradient(listOf(Color(0xFF2A7BFF), Color(0xFF0B5BE8)))
     val st by Store.state.collectAsState(); if (!st.ok) Warn(st.text)
     d.wakeKey()?.let { k -> Card { H2("Kad si se probudio?"); Mute("Od toga slažem ostatak dana."); Btn("Upiši buđenje", true) { ui.sheet = Sheet.Wake(k) } } }
     UndoCard(d)
+    AskReady(ui, d); day.all.filter { it.cat == "tr" }.forEach { InjAsk(ui, d, it, true) }
     val cats = CAT.keys.filter { c -> left.any { it.i.cat == c } }; val f = ui.hf.takeIf { it in cats } ?: "sve"
     if (cats.size > 1) Seg(listOf("sve" to "Sve") + cats.map { it to CAT[it]!! }, f) { ui.hf = it }
     val show = left.filter { f == "sve" || it.i.cat == f }
@@ -54,10 +55,12 @@ val BLUE = Brush.linearGradient(listOf(Color(0xFF2A7BFF), Color(0xFF0B5BE8)))
         }
         if (show.size > 7) Mute("i još ${show.size - 7}")
     }
+    if (!lock && d.items["live"] == null) day.rows.find { it.i.cat == "tr" }?.let { r -> Btn("Pokreni trening: ${r.i.title}", true) { ui.startLive(d, r.i.it) } }
     if (day.out.isNotEmpty()) Warn("Ne stane: " + day.out.joinToString { it.title })
     if (left.zipWithNext().any { (a, b) -> a.e + a.t > b.s }) Warn("Neke se stvari preklapaju, pogledaj Obaveze.")
     val due = d.kind("task").filter { it.s("cat") == "ps" && !it.on("doneOn") && it.on("due") && it.s("due") <= t }
     if (due.isNotEmpty()) Mute("Posao: " + due.joinToString { "„${it.s("title")}“ " + if (it.s("due") < t) "kasni" else "ima rok danas" } + ".")
+    d.activeInj().let { if (it.isNotEmpty()) Mute("Pazi na: " + it.joinToString { x -> x.s("title") } + ".") }
     Dailies(ui, d, t)
     val goals = d.goals(); if (goals.isNotEmpty()) Sec("Ciljevi ovaj tjedan") { Card(gap = 16.dp) { for (g in goals) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { T(g.title, Modifier.weight(1f)); if (g.planned) T("${g.n} od ${g.of}", w = FontWeight.SemiBold) else Mute("nije u rasporedu") }

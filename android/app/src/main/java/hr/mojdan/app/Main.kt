@@ -62,14 +62,19 @@ sealed interface Sheet {
     class Move(val i: Inst) : Sheet
     class Log(val i: Inst) : Sheet
     class Skip(val i: Inst) : Sheet
+    class Form(val body: @Composable (() -> Unit) -> Unit) : Sheet
 }
 class Ui {
     var tab by mutableStateOf("home"); var view by mutableStateOf("dan"); var cview by mutableStateOf("mjesec"); var cf by mutableStateOf("sve"); var hf by mutableStateOf("sve")
     var offset by mutableIntStateOf(0); var month by mutableStateOf<YearMonth?>(null); var sheet by mutableStateOf<Sheet?>(null); var deal by mutableStateOf<Deal?>(null)
+    var sub by mutableStateOf("danas"); var log by mutableStateOf<String?>(null); var kday by mutableIntStateOf(0); var sched by mutableStateOf("")
+    var wv by mutableStateOf("pregled"); var wp by mutableStateOf<String?>(null); var wt by mutableStateOf<String?>(null); var wm by mutableStateOf<String?>(null); var wg by mutableStateOf("st"); var wd by mutableStateOf(false); var wx by mutableIntStateOf(0); var wo by mutableIntStateOf(0)
+    var topic by mutableStateOf<String?>(null); var lesson by mutableStateOf<String?>(null); var ef by mutableStateOf("sve"); var sort by mutableStateOf(false)
     val drafts = HashMap<String, Draft>()
     fun startDeal(x: Deal?) { if (x == null) Store.toast.tryEmit("Sve i dalje stane, raspored je u redu.") else deal = x }
     fun toggle(i: Inst) { if (i.cat == "tr" && !i.done) sheet = Sheet.Log(i) else Store.apply(Store.data.value.toggle(i.id, i.key)) }
-    fun edit(x: JSONObject) { sheet = if (x.s("kind") == "daily") Sheet.Daily(x, Store.data.value.today()) else Sheet.Item(x) }
+    fun edit(x: JSONObject) { if (x.s("kind") == "daily") sheet = Sheet.Daily(x, Store.data.value.today()) else if (x.s("kind") == "routine" && catOf(x) == "tr") form { c -> PlanForm(this, Store.data.collectAsState().value, x, c) } else if (x.s("kind") == "task" && x.s("cat") == "ps") form { c -> WTaskForm(this, Store.data.collectAsState().value, x, c) } else sheet = Sheet.Item(x) }
+    fun back(): Boolean { when { deal != null -> deal = null; tab == "tr" && log != null -> log = null; tab == "ps" && wt != null -> wt = null; tab == "ed" && lesson != null -> lesson = null; tab == "ed" && topic != null -> { topic = null; sort = false }; tab == "live" -> tab = "tr"; else -> tab = "home" }; return true }
 }
 
 class MainActivity : ComponentActivity() {
@@ -98,15 +103,18 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun BoxScope.Shell(ui: Ui, d: Data) {
     val lock = d.locked(); val deal = ui.deal
-    if (lock && ui.tab !in listOf("home", "rac")) ui.tab = "home"
-    BackHandler(deal != null || ui.tab != "home") { if (deal != null) ui.deal = null else ui.tab = "home" }
+    if (ui.tab == "live" && d.items["live"] == null) ui.tab = "tr"; if (lock && ui.tab !in listOf("home", "rac", "live")) ui.tab = "home"
+    BackHandler(deal != null || ui.tab != "home") { ui.back() }
     if (deal != null) Page(40, "deal") { DealScreen(ui, d, deal) }
     else {
-        when (ui.tab) { "ob" -> Page(key = "ob") { Obaveze(ui, d) }; "cl" -> Page(key = "cl") { Kalendar(ui, d) }; "rac" -> Page(key = "rac") { Racun(ui, d) }; else -> Page(key = "home") { Home(ui, d) } }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(C.card).padding(8.dp), Arrangement.spacedBy(8.dp)) {
-            for ((k, n) in listOf("home" to "Početna", "ob" to "Obaveze", "cl" to "Kalendar")) { val on = ui.tab == k; val off = lock && k != "home"
-                Box(Modifier.size(width = 68.dp, height = 54.dp).alpha(if (off) .4f else 1f).clip(CircleShape).background(if (on) C.acc else C.soft).clickable { if (off) Store.toast.tryEmit("Prvo pročitaj današnji pregled i klikni „Pročitao sam“.") else { ui.offset = 0; ui.month = null; ui.tab = k } }.semantics { contentDescription = n; selected = on }, Alignment.Center) { Ic(k, if (on) Color.White else C.ink, 24.dp) } }
-            if (!lock) Box(Modifier.size(width = 68.dp, height = 54.dp).clip(CircleShape).background(C.ink).clickable { if (ui.tab !in listOf("ob", "cl")) ui.offset = 0; ui.sheet = Sheet.Add }.semantics { contentDescription = "Dodaj" }, Alignment.Center) { Ic("plus", C.bg, 24.dp) }
+        when (ui.tab) { "ob" -> Page(key = "ob") { Obaveze(ui, d) }; "cl" -> Page(key = "cl") { Kalendar(ui, d) }; "tr" -> Page(190, "tr" + ui.sub + ui.log) { Trening(ui, d) }; "ps" -> Page(190, "ps" + ui.wv + ui.wt) { Posao(ui, d) }; "ed" -> Page(190, "ed" + ui.topic + ui.lesson) { Edukacija(ui, d) }; "live" -> Page(330, "live") { LiveScreen(ui, d) }; "rac" -> Page(key = "rac") { Racun(ui, d) }; else -> Page(key = "home") { Home(ui, d) } }
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+            if (!lock && ui.tab in listOf("ob", "cl", "ps")) Box(Modifier.align(Alignment.End).padding(end = 16.dp).shadow(10.dp, CircleShape).size(58.dp).clip(CircleShape).background(C.acc).clickable { if (ui.tab == "ps") ui.form { c -> WTaskForm(ui, d, obj("project" to (ui.wp?.takeIf { it != "none" } ?: "")), c) } else ui.sheet = Sheet.Add }.semantics { contentDescription = "Dodaj" }, Alignment.Center) { Ic("plus", Color.White, 26.dp) }
+            LiveBar(ui, d)
+            Row(Modifier.padding(horizontal = 14.dp).widthIn(max = 480.dp).fillMaxWidth().shadow(12.dp, CircleShape).clip(CircleShape).background(C.card).padding(6.dp), Arrangement.SpaceBetween) {
+                for ((k, n) in listOf("home" to "Početna", "tr" to "Trening", "ed" to "Edukacija", "ps" to "Posao", "ob" to "Obaveze", "cl" to "Kalendar")) { val on = ui.tab == k || k == "tr" && ui.tab == "live"; val off = lock && k != "home"
+                    Box(Modifier.size(50.dp).alpha(if (off) .4f else 1f).clip(CircleShape).background(if (on) C.acc else C.soft).clickable { if (off) Store.toast.tryEmit("Prvo pročitaj današnji pregled i klikni „Pročitao sam“.") else { ui.offset = 0; ui.month = null; ui.log = null; ui.wt = null; ui.topic = null; ui.lesson = null; ui.sort = false; ui.tab = k } }.semantics { contentDescription = n; selected = on }, Alignment.Center) { Ic(k, if (on) Color.White else C.ink, 23.dp) } }
+            }
         }
     }
     Sheets(ui, d)
@@ -160,7 +168,7 @@ fun openWeb(c: Context) { runCatching { c.startActivity(Intent(Intent.ACTION_VIE
         Mute("Ako podsjetnici kasne, isključi štednju baterije za Moj dan."); Btn("Otvori postavke aplikacije", bg = C.bg) { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))) }
     } } }
     val today = d.calDay(); if (d.wakeAt(today).isNotEmpty()) Sec("Buđenje") { Btn("Ispravi buđenje (${d.wakeAt(today)})") { ui.sheet = Sheet.Wake(today) } }
-    Sec("Trening, Posao i Edukacija") { Card { T("Ti dijelovi su za sad na stranici. Podaci su isti."); Btn("Otvori stranicu", bg = C.bg) { openWeb(c) } } }
+    Sec("Stranica") { Card { T("Isti podaci su i na stranici, npr. za rad na računalu."); Btn("Otvori stranicu", bg = C.bg) { openWeb(c) } } }
     Sec("Račun") { Card { T(acc?.email ?: "", w = FontWeight.SemiBold); if (st.ok) Mute(st.text.ifEmpty { "Spajam se…" }) else Warn(st.text)
         Btn(if (sure) "Nije sve spremljeno. Svejedno?" else "Odjavi se", bg = C.bg) { sc.launch { if (!sure) { Store.sync(); if (Store.waiting() > 0) { sure = true; return@launch } }; ui.tab = "home"; ui.drafts.clear(); Store.logout() } } }; Mute("Moj dan ${BuildConfig.VERSION_NAME} za Android") }
 }

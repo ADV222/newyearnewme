@@ -24,7 +24,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Upisano ostaje zapamćeno ako se obrazac zatvori klikom sa strane. */
-class Draft(init: Map<String, String>, days: List<Int> = emptyList()) { val v = mutableStateMapOf<String, String>().apply { putAll(init) }; var days by mutableStateOf(days); operator fun get(k: String) = v[k] ?: ""; operator fun set(k: String, x: String) { v[k] = x } }
+class Draft(init: Map<String, String>, days: List<Int> = emptyList()) { val v = mutableStateMapOf<String, String>().apply { putAll(init) }; var days by mutableStateOf(days); var exs by mutableStateOf<List<Ex>>(emptyList()); operator fun get(k: String) = v[k] ?: ""; operator fun set(k: String, x: String) { v[k] = x } }
 
 @OptIn(ExperimentalMaterial3Api::class) @Composable fun Sheets(ui: Ui, d: Data) {
     val s = ui.sheet ?: return; val st = rememberModalBottomSheetState(true); val c = LocalContext.current
@@ -35,7 +35,7 @@ class Draft(init: Map<String, String>, days: List<Int> = emptyList()) { val v = 
     ModalBottomSheet({ if (ui.sheet === s) ui.sheet = null }, sheetState = st, containerColor = C.bg, contentColor = C.ink, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
         key(s) { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp)) { when (s) {
             Sheet.Add -> Add(ui, d); is Sheet.Item -> Item(ui, d, s.it, saved, close); is Sheet.Daily -> DailyF(ui, s.it, s.key, close); is Sheet.Wake -> Wake(ui, d, s.key); Sheet.Work -> Work(ui, d); Sheet.Sched -> Sched(ui, d, saved, close)
-            is Sheet.Info -> Info(ui, d, s); is Sheet.Move -> Move(d, s.i, close); is Sheet.Log -> LogF(d, s.i, close); is Sheet.Skip -> Skip(d, s.i, close) } } }
+            is Sheet.Info -> Info(ui, d, s); is Sheet.Move -> Move(d, s.i, close); is Sheet.Log -> LogForm(ui, d, s.i.it, s.i.key, false, close); is Sheet.Form -> s.body(close); is Sheet.Skip -> Skip(d, s.i, close) } } }
     }
 }
 @Composable private fun Big(t: String, sub: String = "", go: () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.card).clickable(onClick = go).padding(18.dp, 15.dp)) { T(t, w = FontWeight.SemiBold); if (sub.isNotEmpty()) Mute(sub) }
@@ -45,10 +45,11 @@ class Draft(init: Map<String, String>, days: List<Int> = emptyList()) { val v = 
 
 @Composable private fun Add(ui: Ui, d: Data) { H2("Što dodaješ?"); fun n(k: String) { ui.sheet = Sheet.Item(obj("kind" to k)) }
     Big("Termin", "Točan datum i sat") { n("event") }; Big("Zadatak", "Jednom, program mu može sam naći vrijeme") { n("task") }; Big("Rutina", "Ponavlja se na dane koje odabereš") { n("routine") }
+    Big("Poslovni zadatak", "S projektom, rokom i koracima") { ui.form { c -> WTaskForm(ui, d, JSONObject(), c) } }
     if (d.kind("routine").any { catOf(it) == "tr" }) Big("Trening", "Odaberi složeni trening, dan i vrijeme") { ui.sheet = Sheet.Sched }
     Big("Dnevni zadatak", "Samo kvačica, bez vremena") { ui.sheet = Sheet.Daily(null, addDays(d.today(), ui.offset)) } }
 
-private val FLEXO = listOf("no" to "Neodgodivo", "maybe" to "Ako baš mora", "yes" to "Odgodivo")
+val FLEXO = listOf("no" to "Neodgodivo", "maybe" to "Ako baš mora", "yes" to "Odgodivo")
 @Composable private fun Item(ui: Ui, d: Data, x: JSONObject, saved: (Boolean) -> Unit, close: () -> Unit) {
     val k = x.s("kind"); val id = x.s("id"); val key = "item:" + id.ifEmpty { k }; val back = remember { key in ui.drafts }; val work = k == "task" && x.s("cat") == "ps"
     var f by remember { mutableStateOf(ui.drafts.getOrPut(key) { fresh(ui, d, x) }) }; var err by remember { mutableStateOf("") }; var ack by remember { mutableStateOf("") }
@@ -77,10 +78,10 @@ private val FLEXO = listOf("no" to "Neodgodivo", "maybe" to "Ako baš mora", "ye
     }, { done(); close() })
 }
 private fun fresh(ui: Ui, d: Data, x: JSONObject): Draft { val k = x.s("kind"); val old = x.s("id").isNotEmpty(); val dur = x.n("dur").let { if (it > 0) it else 30 }
-    return Draft(mapOf("title" to x.s("title"), "cat" to if (old) catOf(x) else "ob", "flex" to if (old) flexOf(x) else if (k == "event") "no" else "yes", "dur" to "$dur", "time" to x.s("time"), "date" to if (old) x.s("date") else addDays(d.today(), ui.offset), "min" to "${x.n("min").let { if (it > 0) it else minOf(15, dur) }}", "prio" to "${x.n("prio").let { if (it > 0) it else 2 }}", "from" to x.s("from"), "due" to x.s("due")), if (old) x.ints("days") else listOf(0, 1, 2, 3, 4, 5, 6)) }
+    return Draft(mapOf("title" to x.s("title"), "cat" to if (old || x.on("cat")) catOf(x) else "ob", "flex" to if (old || x.on("flex")) flexOf(x) else if (k == "event") "no" else "yes", "dur" to "$dur", "time" to x.s("time"), "date" to if (old) x.s("date") else addDays(d.today(), ui.offset), "min" to "${x.n("min").let { if (it > 0) it else minOf(15, dur) }}", "prio" to "${x.n("prio").let { if (it > 0) it else 2 }}", "from" to x.s("from"), "due" to x.s("due")), if (old) x.ints("days") else listOf(0, 1, 2, 3, 4, 5, 6)) }
 
 @Composable private fun Sched(ui: Ui, d: Data, saved: (Boolean) -> Unit, close: () -> Unit) {
-    val ps = d.kind("routine").filter { catOf(it) == "tr" }; var id by remember { mutableStateOf(ps.first().s("id")) }; val p = ps.find { it.s("id") == id } ?: return
+    val ps = d.kind("routine").filter { catOf(it) == "tr" }; var id by remember { mutableStateOf(ps.find { it.s("id") == ui.sched }?.s("id") ?: ps.first().s("id")) }; val p = ps.find { it.s("id") == id } ?: return
     var rep by remember { mutableStateOf("one") }; var date by remember { mutableStateOf(addDays(d.today(), ui.offset)) }; var days by remember(id) { mutableStateOf(p.ints("days")) }; var time by remember { mutableStateOf("") }; var flex by remember(id) { mutableStateOf(flexOf(p)) }; var err by remember { mutableStateOf("") }; var ack by remember { mutableStateOf("") }
     H2("Trening u raspored"); Pick("Koji trening", ps.map { it.s("id") to it.s("title") }, id) { id = it }; Pick("Koliko često", listOf("one" to "Jednom", "week" to "Svaki tjedan"), rep) { rep = it }
     if (rep == "one") DateField("Dan", date) { date = it } else DaysField(days) { days = it }
@@ -105,7 +106,8 @@ private fun fresh(ui: Ui, d: Data, x: JSONObject): Draft { val k = x.s("kind"); 
 @Composable private fun Info(ui: Ui, d: Data, s: Sheet.Info) {
     val i = d.dayItems(s.key).find { it.id == s.id } ?: run { T("Ovo je još na današnjem rasporedu. Otvori ga u današnjem danu."); return }
     H2(i.title); Mute(listOf(CAT[i.cat] ?: "", if (s.s != null && s.e != null) "${fmt(s.s)} do ${fmt(s.e)}" else "", FLEX[i.flex]!!.lowercase(), if (i.it.on("due")) "rok ${short(i.it.s("due"))}" else "").filter { it.isNotEmpty() }.joinToString(" · "))
-    if (i.cat == "tr") { val l = i.it.list("exs"); if (l.isNotEmpty()) T(l.joinToString("\n") { exTxt(it) }) }
+    if (i.cat == "tr") { val l = i.it.list("exs"); if (l.isNotEmpty()) T(l.joinToString("\n") { exTxt(it) }); Mute(d.avgTxt(i.it)) }
+    if (!i.done && i.cat == "tr" && s.key == d.today()) Big("Pokreni trening") { ui.sheet = null; ui.startLive(d, i.it) }
     Big(if (i.done) "Vrati kao neobavljeno" else if (i.cat == "tr") "Odradio sam" else "Obavljeno") { ui.sheet = null; ui.toggle(i) }
     if (!i.done) Big("Pomakni") { ui.sheet = Sheet.Move(i) }; if (!i.done && i.cat == "tr") Big("Nisam trenirao") { ui.sheet = Sheet.Skip(i) }
     Big("Uredi", if (i.kind == "routine") "Mijenja sva ponavljanja" else "") { ui.edit(i.it) }
@@ -115,11 +117,6 @@ private fun fresh(ui: Ui, d: Data, x: JSONObject): Draft { val k = x.s("kind"); 
     H2("Pomakni: ${i.title}"); Two({ m -> DateField("Dan", date, m) { date = it } }, { m -> TimeField("Vrijeme", time, m, i.kind != "event") { time = it } }); val c = if (time.isNotEmpty()) d.clash(date, hm(time), i.dur + i.tail, i.id) else null; Avoid(c) { time = it }
     Foot(if (c != null && ack == c.msg) "Svejedno spremi" else "Spremi", err, { err = if (date != i.key && i.kind == "routine" && dow(date) in i.it.ints("days")) "Taj dan to već imaš." else if (i.kind == "event" && time.isEmpty()) "Upiši vrijeme." else ""
         if (err.isEmpty()) { if (c != null && ack != c.msg) ack = c.msg else { Store.apply(d.applyRows(i.key, listOf(DealRow(i.id, if (date == i.key) "today" else "day", date, time)))); close() } } }, close) }
-@Composable private fun LogF(d: Data, i: Inst, close: () -> Unit) { val now = d.nowLocal().let { it.hour * 60 + it.minute }; var dur by remember { mutableStateOf("") }; var start by remember { mutableStateOf(fmt(i.s ?: maxOf(0, now - i.dur))) }; var ready by remember { mutableStateOf("") }; var rpe by remember { mutableStateOf("2") }; var note by remember { mutableStateOf("") }; var err by remember { mutableStateOf("") }
-    H2("Kako je prošlo?"); T(i.title, w = FontWeight.SemiBold); Two({ m -> Field("Stvarno trajalo (min)", dur, m, KeyboardType.Number, "plan ${i.dur}") { dur = it } }, { m -> TimeField("Počeo u", start, m) { start = it } }); Field("Put doma i tuš (min), po želji", ready, kb = KeyboardType.Number) { ready = it }
-    Pick("Koliko teško", listOf("1" to "Lagano", "2" to "Srednje", "3" to "Teško", "4" to "Do kraja"), rpe) { rpe = it }; Field("Bilješka (po želji)", note) { note = it }; val n = dur.toIntOrNull() ?: 0
-    if (n in 1..600) Mute("U kalorije ide oko ${d.kcalFor(i.it, n, rpe.toInt())} kcal."); if (i.it.list("exs").isNotEmpty()) Mute("Vježbe i serije upisujem prema planu. Ispraviti ih možeš na stranici.")
-    Foot("Spremi", err, { val r = ready.toIntOrNull(); err = if (n !in 1..600) "Upiši koliko je stvarno trajalo." else if (ready.isNotEmpty() && (r == null || r !in 1..480)) "Provjeri minute za put i tuš." else ""; if (err.isEmpty()) { Store.apply(d.logTraining(i.it, i.key, n, start, r, rpe.toInt(), note.trim())); close() } }, close) }
 @Composable private fun Skip(d: Data, i: Inst, close: () -> Unit) { var a by remember { mutableStateOf("day") }; var date by remember { mutableStateOf(addDays(i.key, 1)) }; var time by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }; var err by remember { mutableStateOf("") }
     H2("Nisi trenirao"); Pick("Što s treningom?", listOf("day" to "Prebaci na drugi dan", "cancel" to "Preskoči ga"), a) { a = it }; if (a == "day") Two({ m -> DateField("Dan", date, m) { date = it } }, { m -> TimeField("Vrijeme (po želji)", time, m, true) { time = it } }); Field("Zašto (po želji)", note) { note = it }
     Foot("Spremi", err, { err = if (a == "day" && date <= i.key) "Odaberi neki kasniji dan." else if (a == "day" && i.kind == "routine" && dow(date) in i.it.ints("days")) "Taj dan već imaš ovaj trening. Odaberi drugi." else ""

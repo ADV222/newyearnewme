@@ -333,22 +333,6 @@ class Data(val items: Map<String, JSONObject>, settings: JSONObject?, private va
             if ("posao" in has) Goal("ob", name("pt", "pg"), cnt("posao"), g.n("pn", 1), rs("posao").isNotEmpty()) else null)
     }
 
-    /* ---- upis treninga ---- */
-    fun kcalFor(p: JSONObject, dur: Int, rpe: Int): Int {
-        val act = actOf(p); val own = p.d("kcalh") ?: 0.0; val kg = settings.optJSONObject("profile")?.d("kg")?.takeIf { it > 0 } ?: 75.0
-        val h = if (own > 0) own else (if (act == "gym") listOf(3.5, 5.0, 6.0, 6.0)[(rpe - 1).coerceIn(0, 3)] else ACTS[act]!!.met) * kg
-        return jr(h * dur / 60)
-    }
-    fun logTraining(p: JSONObject, key: String, dur: Int, start: String, ready: Int?, rpe: Int, note: String): Change {
-        val id = newId(); val act = actOf(p); val exs = if (act == "gym") p.list("exs") else emptyList(); val arr = JSONArray(); exs.forEach { arr.put(it.with("plan" to setTxt(it))) }
-        val log = obj("id" to id, "kind" to "log", "plan" to p.s("id"), "date" to key, "title" to p.s("title"), "act" to act, "exs" to arr, "what" to if (act == "gym") exs.joinToString("\n") { exTxt(it) } else ACTS[act]!!.name,
-            "start" to start, "dur" to dur, "ready" to ready, "rpe" to rpe, "note" to note)
-        val k = kcalFor(p, dur, rpe); val saves = arrayListOf(log)
-        if (k in 1..9999) saves += obj("id" to "k-$id", "kind" to "kcal", "type" to "out", "title" to p.s("title") + ", $dur min", "kcal" to k, "date" to key)
-        saves += if (p.s("kind") == "task") p.with("doneOn" to key) else p.with("done" to p.o("done").copy().put(key, true))
-        return Change(saves)
-    }
-
     /* ---- podsjetnici ---- */
     class Remind(val time: Instant, val id: String, val key: String, val title: String, val s: Int, val e: Int, val cat: String)
     /** samo stvari s upisanim vremenom: one koje program sam smješta miču se kroz dan */

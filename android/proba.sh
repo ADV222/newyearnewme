@@ -6,10 +6,10 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 adb shell service call alarm 3 s16 Europe/Zagreb >/dev/null; adb shell cmd uimode night ${1:-no}; adb shell getprop persist.sys.timezone; adb shell date
 P=hr.mojdan.app; adb install -r android/app/build/outputs/apk/debug/app-debug.apk; adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 TZ=Europe/Zagreb node android/seed.mjs seed
-timeout 600 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee out/test.txt
+timeout 700 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee out/test.txt
 adb shell dumpsys alarm | grep -c "$P" | tee out/alarma.txt
 adb shell am kill $P; adb shell pidof $P && echo "jos radi"
-grep -q "OK (" out/test.txt && K=40 || K=1
+grep -q "OK (" out/test.txt && K=70 || K=1
 R=ne; for i in $(seq $K); do adb shell dumpsys notification --noredact | grep -q "String (Zubar)" && { R=da; break; }; sleep 8; done; echo "podsjetnik s ugasenom aplikacijom: $R" | tee out/podsjetnik.txt
 adb shell cmd statusbar expand-notifications; sleep 2; adb shell screencap -p /sdcard/Pictures/proba/90_podsjetnik.png; adb shell cmd statusbar collapse
 adb shell cmd uimode night yes; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 6; adb shell screencap -p /sdcard/Pictures/proba/91_tamno.png

@@ -68,9 +68,14 @@ object Store {
         firstPull.value = account.value != null && !prefs.getBoolean("pulled", false)
         publish()
     }
-    private fun publish() { val items = LinkedHashMap<String, JSONObject>(); var set: JSONObject? = null
-        for ((k, v) in docs) if (k == "settings") set = v else items[k] = JSONObject(v.toString()).put("id", k)
-        data.value = Data(items, set) }
+    private var seen = HashMap<String, Pair<JSONObject, JSONObject>>()
+    private fun publish() { val items = LinkedHashMap<String, JSONObject>(); var set: JSONObject? = null; val now = HashMap<String, Pair<JSONObject, JSONObject>>()
+        for ((k, v) in docs) if (k == "settings") set = v else { val old = seen[k]; val x = if (old != null && old.first === v) old else v to JSONObject(v.toString()).put("id", k); now[k] = x; items[k] = x.second }
+        seen = now; data.value = Data(items, set) }
+    /* zapis na disk ide u pozadini; više brzih promjena spoji se u jedan zapis */
+    private val disk = java.util.concurrent.Executors.newSingleThreadExecutor(); private val dirty = java.util.concurrent.atomic.AtomicBoolean()
+    private fun later() { if (dirty.compareAndSet(false, true)) disk.execute { dirty.set(false); synchronized(lock) { if (account.value != null) write() } } }
+    fun flush() { disk.submit {}.get() }
     private fun write() {
         val d = JSONObject(); for ((k, v) in docs) d.put(k, v); val o = JSONObject(); for ((k, v) in out) o.put(k, v)
         val s = file.startWrite(); try { s.write(obj("docs" to d, "out" to o, "rev" to rev, "n" to n).toString().toByteArray()); file.finishWrite(s) } catch (e: IOException) { file.failWrite(s); state.value = SyncState("Na mobitelu nema mjesta za spremanje.", false) }
@@ -81,10 +86,10 @@ object Store {
         synchronized(lock) {
             for (o in c.saves) { val id = o.s("id"); docs[id] = o.copy().apply { remove("id") }; out[id] = ++n }
             for (id in c.removes) if (docs.remove(id) != null) out[id] = ++n
-            write(); publish()
+            later(); publish()
         }
         if (c.note.isNotEmpty()) toast.tryEmit(c.note)
-        Reminders.schedule(ctx); soon()
+        if (c.saves.any { it.s("id") != "live" } || c.removes.any { it != "live" }) Reminders.schedule(ctx); if (c.saves.any { it.s("id") == "live" } || "live" in c.removes) Reminders.rest(ctx); soon()
     }
     fun save(o: JSONObject) = apply(Change(listOf(o)))
     fun saveSettings(vararg p: Pair<String, Any?>) = save(data.value.settings.with(*p))
@@ -109,7 +114,7 @@ object Store {
                 }
             }
             if (firstPull.value) { prefs.edit().putBoolean("pulled", true).commit(); touched = true }
-            if (touched) { synchronized(lock) { publish() }; Reminders.schedule(ctx) }
+            if (touched) { synchronized(lock) { publish() }; Reminders.schedule(ctx); Reminders.rest(ctx) }
             firstPull.value = false
             state.value = SyncState("Sve je spremljeno online, " + java.time.LocalTime.now().toString().take(5)); true
         } catch (e: ApiError) {
