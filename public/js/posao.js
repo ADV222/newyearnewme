@@ -29,7 +29,7 @@ const setSt = (t,s) => s==='done' ? (t.doneOn||wDone(t)) : save({...t,st:s,doneO
 /* mjerenje vremena */
 function startRun(id){ if (items.wrun) stopRun(true); const t = items[id]; if (!t.doneOn && wst(t)!=='doing') save({...t,st:'doing'},true); save({id:'wrun',kind:'wrun',task:id,start:Date.now()}) }
 function stopRun(quiet){ const r = items.wrun; if (!r) return; const min = Math.round((Date.now()-r.start)/6e4), t = items[r.task];
-  if (min>=1) save({id:newId(),kind:'wtime',task:r.task,title:t?.title||'Rad',project:t?.project||'',date:iso(new Date(r.start)),min:Math.min(min,1440)},true);
+  if (min>=1) save({id:newId(),kind:'wtime',task:r.task,title:t?.title||'Rad',project:t?.project||'',...(t?.demo?{demo:true}:{}),date:iso(new Date(r.start)),min:Math.min(min,1440)},true);
   remove('wrun',quiet); if (!quiet) toast(min>=1?'Zabilježeno: '+mins(min):'Manje od minute, nije zabilježeno.') }
 const wtick = () => { const e = $('wclock'), r = items.wrun; if (e && r) e.textContent = clock((Date.now()-r.start)/1000) };
 setInterval(wtick,1000);
@@ -75,10 +75,32 @@ function goalCard(g){ const x = goalProg(g), over = !g.doneOn && g.due && g.due<
     g.why && h('p',{textContent:g.why}), h('div',{className:'meter'}, h('i',{style:`width:${Math.min(100,x.p*100)}%`})), h('div',{className:'sp'}, h('span',{className:'mute',textContent:x.txt}), h('span',{className:'num',textContent:Math.round(x.p*100)+' %'})),
     h('div',{className:'row'}, !g.doneOn && g.type==='num' && [btn('−1',()=>add(-1)),btn('+1',()=>add(1))], !g.doneOn && g.type!=='num' && btn('Dodaj zadatak',()=>open('wtask',{kind:'g'+g.id,goal:g.id,project:g.project})), btn(g.doneOn?'Vrati':'Postignuto',()=>save({...g,doneOn:g.doneOn?null:today()}),x.p>=1&&!g.doneOn?'p':''))) }
 
+/* primjer: sve što doda nosi oznaku demo, pa se briše jednim klikom, bez diranja pravih podataka */
+const demoItems = () => Object.values(items).filter(x=>x.demo);
+function addDemo(){
+  const t = today(), d = n => addDays(t,n), id = () => newId(), P1 = id(), P2 = id(), G1 = id(), G2 = id(), T1 = id(), T2 = id(), T3 = id(), all = [];
+  const task = (i,title,o) => all.push({id:i||id(),kind:'task',cat:'ps',title,project:'',goal:'',prio:2,dur:60,min:30,flex:'yes',st:'todo',subs:[],date:'',time:'',due:'',note:'',rep:'',...o}), subs = (...s) => s.map(x=>({t:x.replace(/^\+/,''),ok:x[0]==='+'}));
+  all.push({id:P1,kind:'wproj',title:'Web stranica za kafić',client:'Kafić Lavanda',st:'on',due:d(18),note:'Dogovoreno: početna, cjenik i kontakt.\nKlijent šalje slike.'},{id:P2,kind:'wproj',title:'Moje reklame',client:'',st:'on',due:'',note:'Dvije objave tjedno.'},
+    {id:G1,kind:'wgoal',title:'2 nova klijenta mjesečno',why:'Da imam stalan prihod',type:'num',cur:1,target:2,unit:'klijenta',due:d(30),project:''},{id:G2,kind:'wgoal',title:'Predati stranicu na vrijeme',why:'',type:'tasks',cur:0,target:0,unit:'',due:d(18),project:P1});
+  task(T1,'Složiti početnu stranicu',{project:P1,goal:G2,prio:1,st:'doing',due:d(2),dur:120,date:t,subs:subs('+Skica','+Odabrati boje','Ubaciti slike','Provjeriti na mobitelu'),note:'Klijent voli jednostavno i svijetlo.'});
+  task(T2,'Poslati ponudu frizerskom salonu',{goal:G1,prio:1,due:d(-1),dur:30,note:'Tražili su cijenu za stranicu i održavanje.'});
+  task('','Složiti cjenik',{project:P1,goal:G2,due:d(5),dur:90}); task('','Dobiti slike od klijenta',{project:P1,goal:G2,st:'wait',due:d(3),dur:15});
+  task(T3,'Dogovoriti sadržaj stranice',{project:P1,goal:G2,st:'todo',doneOn:t}); task('','Objava na Instagramu',{project:P2,due:d(1),dur:45,rep:'week'}); task('','Istražiti novi alat za fakture',{prio:3});
+  all.push({id:id(),kind:'wtime',task:T3,title:'Dogovoriti sadržaj stranice',project:P1,date:t,min:50},{id:id(),kind:'wtime',task:T1,title:'Složiti početnu stranicu',project:P1,date:t,min:75});
+  for (const x of all) save({...x,demo:true},true); V.wv = 'pregled'; V.wt = null; V.wp = null; render(); scrollTo(0,0); toast('Primjer je dodan. Slobodno klikaj po njemu.');
+}
+function delDemo(){
+  const ids = new Set(demoItems().map(x=>x.id)); if (ids.has(items.wrun?.task)) remove('wrun',true); if (items.undo?.before?.some(b=>ids.has(b.id))) remove('undo',true);
+  for (const x of Object.values(items)) if (!x.demo && (ids.has(x.project)||ids.has(x.goal)||ids.has(x.task))) save({...x,project:ids.has(x.project)?'':x.project||'',...(x.goal!==undefined?{goal:ids.has(x.goal)?'':x.goal}:{}),...(x.task!==undefined?{task:ids.has(x.task)?'':x.task}:{})},true);
+  for (const i of ids) remove(i,true); V.wt = null; V.wp = null; V.wf = ''; render(); toast('Primjer je obrisan. Tvoji podaci su ostali.');
+}
+const demoBox = () => demoItems().length>0 && h('div',{className:'card'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{textContent:'Gledaš izmišljeni primjer'}), mute('Klikaj, mijenjaj i isprobaj sve. Brisanje primjera ne dira tvoje podatke.')), btn('Obriši primjer',arm(delDemo))));
+
 /* stranice */
 function renderPs(root){
   if (V.wt && items[V.wt]) return wTaskPage(root,items[V.wt]); V.wt = null;
   root.append(h('h1',{textContent:'Posao'}), seg([['pregled','Pregled'],['zadaci','Zadaci'],['ploca','Ploča'],['ciljevi','Ciljevi'],['projekti','Projekti'],['vrijeme','Vrijeme']],V.wv||'pregled',k=>{ V.wv = k; V.wp = null; render() }));
+  const db = demoBox(); if (db) root.append(db);
   const r = runBox(); if (r) root.append(r);
   ({pregled:wHome,zadaci:wTasks,ploca:wBoard,ciljevi:wGoals,projekti:wProjs,vrijeme:wTime}[V.wv]||wHome)(root);
 }
@@ -86,8 +108,9 @@ function wHome(root){
   const t = today(), l = wtasks().filter(x=>!x.doneOn), mon = monday(), done = wtasks().filter(x=>x.doneOn>=mon).length, wk = spent(x=>x.date>=mon), day = l.filter(x=>x.date && x.date<=t).sort(wsort), rest = l.filter(x=>!day.includes(x) && x.st!=='wait').sort(wsort);
   const top = [...rest].sort((a,b)=>{ const s = x => (late(x)?0:x.due&&x.due<=addDays(t,2)?1:x.prio===1?2:x.st==='doing'?3:x.due?4:5); return s(a)-s(b)||wsort(a,b) }).slice(0,3), soon = rest.filter(x=>x.due&&x.due<=addDays(t,7)&&!top.includes(x)), g = goalsW().filter(x=>!x.doneOn);
   root.append(quick(), h('div',{className:'stats'}, ...[[l.length,'otvoreno'],[l.filter(late).length,'kasni'],[done,'gotovo ovaj tjedan'],[wk?mins(wk):'0 min','rada ovaj tjedan']].map(([n,x])=>h('div',{className:'card'}, h('b',{className:'num',textContent:n}), mute(x)))));
-  if (!wtasks().length && !projs().length && !g.length) root.append(h('div',{className:'card'}, h('p',{textContent:'Kreni od cilja ili projekta, pa ga razbij na zadatke. Ili samo gore upiši prvi zadatak.'}), h('div',{className:'row'}, btn('Novi cilj',()=>open('wgoal'),'p'), btn('Novi projekt',()=>open('wproj')))));
+  if (!wtasks().length && !projs().length && !g.length) root.append(h('div',{className:'card'}, h('p',{textContent:'Kreni od cilja ili projekta, pa ga razbij na zadatke. Ili samo gore upiši prvi zadatak.'}), h('div',{className:'row'}, btn('Novi cilj',()=>open('wgoal'),'p'), btn('Novi projekt',()=>open('wproj')), btn('Pokaži mi primjer',addDemo))));
   root.append(...[wlist('Danas u rasporedu',day), wlist('Najvažnije sljedeće',top,true), wlist('Rok u idućih 7 dana',soon,true), wlist('Čeka na nekoga',l.filter(x=>x.st==='wait'&&!day.includes(x)).sort(wsort)), g.length>0 && sec('Ciljevi', ...g.slice(0,3).map(goalCard))].filter(Boolean));
+  if (!demoItems().length && (wtasks().length||projs().length||g.length)) root.append(h('div',{className:'row'}, btn('Pokaži mi primjer',addDemo)));
 }
 function wTasks(root){
   const q = h('input',{id:'wsearch',type:'text',placeholder:'Traži zadatak',ariaLabel:'Traži zadatak',value:V.wq||'',oninput:e=>{ V.wq = e.target.value; draw() }}), sel = h('select',{ariaLabel:'Projekt',onchange:e=>{ V.wf = e.target.value; draw() }}, h('option',{value:'',textContent:'Svi projekti'}), ...projs().map(p=>h('option',{value:p.id,textContent:p.title}))); sel.value = V.wf||''; if (sel.selectedIndex<0){ V.wf = ''; sel.value = '' }
