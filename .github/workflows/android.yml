@@ -4,19 +4,51 @@ on:
     branches: [android]
 permissions:
   contents: read
+concurrency: { group: android, cancel-in-progress: true }
 jobs:
   apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Alati
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.11.1 }
+      - name: Izračun i izrada
         run: |
-          mkdir -p out
-          (java -version; gradle --version; ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools; ls -l /dev/kvm) > out/alati.txt 2>&1 || true
-          cp $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/lib/apksigner.jar out/
-      - uses: actions/upload-artifact@v4
+          mkdir -p out && node android/fixtures.js && export KLJUC=$(node android/seed.mjs key)
+          cd android && gradle --console=plain -q testReleaseUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
+          S=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); $S/zipalign -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk ../out/moj-dan-nepotpisan.apk; cp $S/lib/apksigner.jar ../out/
+        env: { TZ: Europe/Zagreb }
+      - name: Lokalni poslužitelj
+        run: |
+          sudo chmod 666 /dev/kvm
+          WRANGLER_SEND_METRICS=false nohup npx -y wrangler@4 dev --ip 0.0.0.0 --port 8787 --var LOCAL:1 --persist-to /tmp/w > /tmp/w.log 2>&1 &
+          for i in $(seq 40); do curl -sf http://127.0.0.1:8787/api/health && break; sleep 2; done
+      - name: Proba na emulatoru
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: moj-dan
-          path: out
-          retention-days: 7
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          disable-animations: true
+          script: ./android/proba.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: moj-dan, path: out, retention-days: 7 }
+  objavi:
+    needs: apk
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: moj-dan, path: out }
+      - name: Spremi u granu android-apk
+        run: |
+          cd out && git init -q -b android-apk && git config user.name github-actions && git config user.email actions@github.com && git add -A && git commit -qm "Izrada $GITHUB_SHA"
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" android-apk
+        env: { T: '${{ github.token }}' }

@@ -1,0 +1,16 @@
+/* Priprema i provjera računa na LOKALNOM poslužitelju za probu aplikacije. Ne dira pravu stranicu. */
+import fs from 'node:fs'; const U = 'http://127.0.0.1:8787/api/', enc = new TextEncoder(), mail = 'web@test.hr', pass = 'lozinkač1234Š';
+const b64 = b => Buffer.from(b).toString('base64url');
+const derive = async () => { const salt = await crypto.subtle.digest('SHA-256',enc.encode('moj-dan|v1|'+mail)), k = await crypto.subtle.importKey('raw',enc.encode(pass.normalize('NFKC')),'PBKDF2',false,['deriveBits']); return b64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},k,256)) };
+let ck = ''; const api = async (p,b) => { const r = await fetch(U+p,{method:'POST',headers:{'content-type':'application/json',cookie:ck},body:JSON.stringify(b)}), j = await r.json(); if (!r.ok) throw new Error(p+' '+JSON.stringify(j)); const s = r.headers.get('set-cookie'); if (s) ck = s.split(';')[0]; return j };
+const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'), hm = d => String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const cmd = process.argv[2], key = await derive();
+if (cmd==='key') console.log(key);
+if (cmd==='seed'){ const { user } = await api('register',{email:mail,key}), n = new Date(), t = iso(n), at = m => hm(new Date(+n+m*6e4)), all = [0,1,2,3,4,5,6];
+  const docs = {settings:{kind:'settings',sleep:8,name:'Ivo',onb:true,wakes:{[t]:at(-60)},sleeps:{},profile:{cm:180,kg:80},goals:{goals:['trening','hobi'],tg:'Snaga',tn:'3',ht:'Gitara',hg:'5 pjesama',hn:'2'}},
+    e1:{kind:'event',title:'Zubar',cat:'ob',flex:'no',date:t,time:at(19),dur:45,min:45,prio:2}, t1:{kind:'task',title:'Kupi kruh',cat:'ob',flex:'yes',date:t,time:'',dur:20,min:10,prio:2}, w1:{kind:'task',title:'Dizajn naslovnice',cat:'ps',flex:'yes',date:t,time:'',dur:60,min:30,prio:1,due:t,st:'todo',subs:[{t:'skica',ok:false}]},
+    r1:{kind:'routine',title:'Gitara',cat:'ed',goal:'hobi',flex:'yes',days:all,time:'',dur:30,min:15,prio:2,done:{}}, p1:{kind:'routine',title:'Noge',cat:'tr',act:'gym',flex:'maybe',days:all,time:at(90),dur:45,min:45,prio:1,exs:[{n:'Čučanj sa šipkom',m:'kv',rest:90,sets:[{r:'8',kg:'60'},{r:'8',kg:'60'}]}],done:{}}, d1:{kind:'daily',title:'Popiti 2 L vode',date:null,done:{}}};
+  await api('sync',{user:user.id,since:0,changes:Object.entries(docs).map(([id,d])=>({id,data:JSON.stringify(d)}))}); console.log('posijano, podsjetnik za Zubar u',at(4)) }
+if (cmd==='check'){ const { user } = await api('login',{email:mail,key}), r = await api('sync',{user:user.id,since:0,changes:[]}), d = Object.fromEntries(r.docs.map(x=>[x.id,JSON.parse(x.data)])), t = iso(new Date()), v = Object.values(d);
+  const ok = {'dnevni obavljen':!!d.d1.done[t],'zadatak obavljen':d.t1.doneOn===t,'novi termin':v.some(x=>x?.title==='Kava s Anom'&&x.kind==='event'&&x.date&&x.time),'pročitano':d.settings.read===t,'postavke netaknute':d.settings.goals.ht==='Gitara'&&d.settings.profile.kg===80,'poslovni zadatak netaknut':d.w1.subs?.[0]?.t==='skica','trening upisan':v.some(x=>x?.kind==='log'&&x.dur===50&&x.exs[0].sets.length===2)&&v.some(x=>x?.kind==='kcal')};
+  console.log(JSON.stringify(ok,null,1)); if (Object.values(ok).includes(false)) process.exit(1) }
