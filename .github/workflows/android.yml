@@ -1,0 +1,22 @@
+name: Android
+on:
+  push:
+    branches: [android]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alati
+        run: |
+          mkdir -p out
+          (java -version; gradle --version; ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools; ls -l /dev/kvm) > out/alati.txt 2>&1 || true
+          cp $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/lib/apksigner.jar out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moj-dan
+          path: out
+          retention-days: 7
