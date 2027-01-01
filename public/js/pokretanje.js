@@ -5,14 +5,33 @@ $('dlg').addEventListener('close',()=>{ if (!$('dlg').open) cur = null });
 const openAdd = () => { if (!['ob','cl'].includes(V.tab)) V.offset = 0; V.tab==='ps' ? open('wtask',{kind:'task',project:items[V.wp]?V.wp:''}) : lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
 $('fab').onclick = openAdd;
 const dismiss = () => { if (isAdd(cur) && drafts[dkey(cur)]) lastAdd = cur; $('dlg').close() };
-{ const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target===$('dlg') && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) }; let down = false; $('dlg').addEventListener('pointerdown',e=>{ down = out(e) }); $('dlg').addEventListener('click',e=>{ if (down && out(e)) dismiss(); down = false }); $('dlg').addEventListener('cancel',e=>{ e.preventDefault(); dismiss() }) }
+{ const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target===$('dlg') && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) }; let down = false; $('dlg').addEventListener('pointerdown',e=>{ down = out(e) }); $('dlg').addEventListener('click',e=>{ if (down && out(e)) dismiss(); down = false }); $('dlg').addEventListener('pointerup',e=>{ if (down && out(e)) setTimeout(()=>{ if (down && $('dlg').open){ down = false; dismiss() } },350) }); $('dlg').addEventListener('cancel',e=>{ e.preventDefault(); dismiss() }) }
 function go(t){ if (t==='ed' && V.tab!=='ed') V.lesson = null; V.tab = t; $('app').replaceChildren(); if ($('dlg').open) $('dlg').close(); render(); scrollTo(0,0) }
 /* izbornik ostaje isti element, pa se odabir prelijeva s jednog gumba na drugi */
 const RED = [['home','Početna'],['ob','Obaveze'],['tr','Trening'],['cl','Kalendar'],['ed','Edukacija'],['ps','Posao']];
+function odaberi(k){ if (locked() && k!=='home' && V.tab!=='deal') return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr'){ V.log = null; V.tf = null } if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }
 function izbornik(lock){
-  const n = $('nav'); if (!n.childNodes.length) n.append(...RED.map(([k,t])=>h('button',{type:'button',name:k,onclick:()=>{ if (locked() && k!=='home' && V.tab!=='deal') return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr'){ V.log = null; V.tf = null } if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }}, svg(k), h('span',{textContent:t}))));
+  const n = $('nav'); if (!n.childNodes.length) n.append(...RED.map(([k,t])=>h('button',{type:'button',name:k,onclick:()=>odaberi(k)}, svg(k), h('span',{textContent:t}))));
   for (const b of n.children){ const k = b.name, off = lock && k!=='home'; b.className = off?'off':''; off ? b.setAttribute('aria-disabled','true') : b.removeAttribute('aria-disabled'); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')) }
 }
+/* prst na izborniku: zadrži i vuci lijevo ili desno, a kategorije se mijenjaju pod prstom */
+{ const n = $('nav'); let s = null, gutaj = false;
+  n.addEventListener('pointerdown',e=>{ gutaj = false; s = {id:e.pointerId,x:e.clientX,y:e.clientY,on:false,k:''} });
+  n.addEventListener('pointermove',e=>{ if (!s || e.pointerId!==s.id || e.pointerType==='mouse' && !e.buttons) return; const uspr = innerWidth>=900; if (uspr) return;
+    if (!s.on){ if (Math.abs(e.clientX-s.x)<10) return; s.on = true; n.classList.add('vuci'); try { n.setPointerCapture(s.id) } catch(x){} }
+    const r = n.getBoundingClientRect(), k = RED[Math.max(0,Math.min(RED.length-1,Math.floor((e.clientX-r.left)/r.width*RED.length)))][0]; if (k!==s.k){ s.k = k; if (k!==V.tab) odaberi(k) } });
+  const kraj = e => { if (!s || e.pointerId!==s.id) return; gutaj = s.on; s = null; n.classList.remove('vuci'); setTimeout(()=>{ gutaj = false },80) }; n.addEventListener('pointerup',kraj); n.addEventListener('pointercancel',kraj);
+  n.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault(); gutaj = false } },true); }
+/* povlačenje same stranice lijevo ili desno vodi na susjednu kategoriju */
+{ const a = $('app'); let s = null;
+  const smije = e => innerWidth<900 && e.touches.length===1 && !$('dlg').open && RED.some(x=>x[0]===V.tab) && !locked() && !$('nav').hidden && !(V.tab==='ps'&&V.wt || V.tab==='tr'&&V.log || V.tab==='ed'&&(V.topic||V.lesson)) && !e.target.closest('.seg,.vrp,.tabs2,.board,.gantt,input,textarea,select,video,.srt') && e.touches[0].clientX>22 && e.touches[0].clientX<innerWidth-22;
+  const kraj = ok => { if (!s) return; const {on,dx,t} = s, i = RED.findIndex(x=>x[0]===V.tab), cilj = RED[i+(dx<0?1:-1)]; s = null; if (!on) return; a.classList.remove('vuce');
+    if (ok && cilj && (Math.abs(dx)>70 || Math.abs(dx)>28 && performance.now()-t<260)) odaberi(cilj[0]); else if (!RM.matches){ a.classList.add('vrati'); setTimeout(()=>a.classList.remove('vrati'),300) } a.style.removeProperty('--dx') };
+  a.addEventListener('touchstart',e=>{ s = smije(e) ? {x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,t:performance.now(),on:false} : null },{passive:true});
+  a.addEventListener('touchmove',e=>{ if (!s) return; if (e.touches.length>1) return kraj(false); const dx = e.touches[0].clientX-s.x, dy = e.touches[0].clientY-s.y;
+    if (!s.on){ if (Math.abs(dy)>10 && Math.abs(dy)>Math.abs(dx)) return void(s = null); if (Math.abs(dx)<12 || Math.abs(dx)<Math.abs(dy)*1.3) return; s.on = true; a.classList.remove('ud','ul'); a.classList.add('vuce') }
+    if (e.cancelable) e.preventDefault(); s.dx = dx; const i = RED.findIndex(x=>x[0]===V.tab), rub = !RED[i+(dx<0?1:-1)]; a.style.setProperty('--dx',dx*(rub?.2:.75)+'px') },{passive:false});
+  a.addEventListener('touchend',()=>kraj(true)); a.addEventListener('touchcancel',()=>kraj(false)); }
 /* prijelazi: nova stranica uđe sa strane, a otvorena stavka se raširi iz svoje kartice */
 let potpis = '', dub = 0, redBr = 0, dodir = null, blokovi = {}, pil = null, vrpca = {};
 document.addEventListener('click',e=>{ const b = e.target.closest?.('button,.tap,.card'); dodir = b && $('app').contains(b) ? {r:(b.closest('.it,.pcard,.red,.tr2,.tr3,.bcard')||b).getBoundingClientRect(),t:performance.now()} : null },true);
@@ -26,7 +45,7 @@ function prijelaz(root){
   if (nova && !RM.matches) for (const e of root.querySelectorAll('.cnt')) broji(e);
   potpis = p; dub = d; redBr = r;
   /* vrpca s karticama ostaje gdje je bila, a odabrana kartica uđe u kadar */
-  { const e = root.querySelector(':scope>.seg,.tabs2:not(.in)'), x = e?.querySelector('[aria-pressed=true]'); if (x && e.scrollWidth>e.clientWidth+1){ e.scrollLeft = vrpca.t===V.tab?vrpca.x:0; e.scrollTo({left:x.offsetLeft-e.offsetLeft-(e.clientWidth-x.offsetWidth)/2,behavior:RM.matches?'auto':'smooth'}); e.onscroll = () => { vrpca = {t:V.tab,x:e.scrollLeft} } } }
+  { const e = root.querySelector(':scope>.seg,:scope>.vrp,.tabs2:not(.in)'), x = e?.querySelector('[aria-pressed=true]'); if (x && e.scrollWidth>e.clientWidth+1){ e.scrollLeft = vrpca.t===V.tab?vrpca.x:0; e.scrollTo({left:x.offsetLeft-e.offsetLeft-(e.clientWidth-x.offsetWidth)/2,behavior:RM.matches?'auto':'smooth'}); e.onscroll = () => { vrpca = {t:V.tab,x:e.scrollLeft} } } }
   /* blokovi u rasporedu i oznaka dana u kalendaru kliznu na novo mjesto */
   if (V.tab==='ob'){ const k = String(V.offset), m = {}; for (const e of root.querySelectorAll('.bl[name]')){ const y = parseFloat(e.style.top), old = blokovi.k===k ? blokovi.m[e.name] : null; m[e.name] = y; if (old!=null && Math.abs(old-y)>1 && !RM.matches) e.animate([{transform:`translateY(${old-y}px)`},{transform:'none'}],{duration:750,easing:'cubic-bezier(.3,1.15,.3,1)'}) } blokovi = {k,m} }
   const q = root.querySelector('.cblock .pil'); if (q){ const b = q.parentNode, n = {x:b.offsetLeft,y:b.offsetTop,m:b.closest('.cblock').querySelector('h2').textContent}; if (pil && pil.m===n.m && !nova && (pil.x!==n.x||pil.y!==n.y) && !RM.matches) q.animate([{transform:`translate(${pil.x-n.x}px,${pil.y-n.y}px)`},{transform:'none'}],{duration:450,easing:'cubic-bezier(.3,1.2,.3,1)'}); pil = n } else pil = null;

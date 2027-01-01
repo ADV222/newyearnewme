@@ -137,7 +137,7 @@ form .seg,#wiz .seg{background:none;padding:0;display:flex;gap:6px}form .seg but
 .asks{display:grid;gap:12px}
 /* ===== široki ekran: cijela širina, malo topline u pozadini ===== */
 @media(min-width:1100px){
-main,.pson main{max-width:none;padding:36px clamp(28px,2.6vw,60px) 80px}
+main,.pson main{max-width:none;padding:36px clamp(28px,2.6vw,60px) 80px}.pson main{gap:26px}
 .asks{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.asks .card{align-content:space-between}
 .tiles button{min-height:180px;transition:transform .15s}.tiles button:not(:disabled):hover{transform:translateY(-3px)}
 .hero{display:grid;grid-template-columns:1fr;gap:20px}.bars span{height:110px}.bars i{max-width:54px}
@@ -195,12 +195,20 @@ nav{background:#0d1829e0;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur
 @media(min-width:1700px){.dl .krug{width:460px}.trd{grid-template-columns:390px minmax(0,1fr);max-width:none}.trd>.col{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 /* početna na mobitelu: točno jedan zaslon, bez listanja */
 :root{--nb:max(12px,calc(env(safe-area-inset-bottom,0px) - 12px))}.plu{width:46px;height:46px;background:var(--acc)!important;color:var(--on)}.jed{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jos{width:100%;min-height:40px;background:none!important;color:var(--mute);font-size:14.500px;text-align:left;padding:0 14px}
-@media(max-width:899px){.glava{min-height:46px}[data-tab=home] main{display:flex;flex-direction:column;gap:12px;height:100dvh;padding-top:calc(12px + env(safe-area-inset-top,0px));overflow-y:auto;scrollbar-width:none}[data-tab=home] main>*{flex:none}[data-tab=home] .krug{flex:0 1 224px;min-height:132px;width:auto;max-width:60vw;align-self:center;container-type:size}[data-tab=home] .krug>div{max-width:74%}[data-tab=home] .krug b{font-size:min(58px,25cqh)}[data-tab=home] .krug span{font-size:clamp(12px,6.400cqh,14px)}[data-tab=home] .red{min-height:54px}[data-tab=home] .redb{min-height:52px}[data-tab=home] .head{font-size:clamp(28px,7.800vw,36px)}[data-tab=home] .who .i{width:46px;height:46px}[data-tab=home] .asks .card{padding:14px 16px}[data-tab=home] .asks h2{font-size:17px}}
+@media(max-width:899px){.glava{min-height:46px}[data-tab=home] main{display:flex;flex-direction:column;gap:12px;position:fixed;inset:0;max-width:none;padding-top:calc(12px + env(safe-area-inset-top,0px));overflow:hidden;scrollbar-width:none}[data-tab=home] main.mora{overflow-y:auto}[data-tab=home]{overflow:hidden;height:100%;position:fixed;inset:0}[data-tab=home] main>*{flex:none}[data-tab=home] .krug{flex:0 1 224px;min-height:132px;width:auto;max-width:60vw;align-self:center;container-type:size}[data-tab=home] .krug>div{max-width:74%}[data-tab=home] .krug b{font-size:min(58px,25cqh)}[data-tab=home] .krug span{font-size:clamp(12px,6.400cqh,14px)}[data-tab=home] .red{min-height:54px}[data-tab=home] .redb{min-height:52px}[data-tab=home] .head{font-size:clamp(28px,7.800vw,36px)}[data-tab=home] .who .i{width:46px;height:46px}[data-tab=home] .asks .card{padding:14px 16px}[data-tab=home] .asks h2{font-size:17px}}
+/* filtri kalendara u jednoj vrpci; ploča bez trake za listanje; prozori ostavljaju mjesta za dodir sa strane */
+.legend.vrp{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px;gap:6px}.vrp::-webkit-scrollbar,.board::-webkit-scrollbar{display:none}.legend.vrp .flt{flex:none;background:var(--card);box-shadow:var(--ob2)}.legend.vrp .flt[aria-pressed=true]{background:var(--acc);color:var(--on)}.board{scrollbar-width:none}textarea.rast{height:50px;resize:none;overflow-y:auto}
+@media(max-width:899px){dialog{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 84px)}}@media(min-width:900px){.legend.vrp{margin-inline:0;padding-inline:0}}
+/* naslovi kategorija: ista veličina i isto mjesto, pri promjeni se samo prelije tekst */
+.glava{min-height:46px;margin-bottom:-8px}.wmain>.glava{margin-bottom:2px}.glava h1{font-size:31px;line-height:1.08;letter-spacing:-.03em;font-weight:600;white-space:nowrap}
+nav,nav *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}nav{transition:transform .25s var(--e)}nav.vuci{transform:scale(1.04)}
+.vuce>:not(.glava,.work),.vuce>.work>.wmain>:not(.glava){transform:translateX(var(--dx));opacity:.8}.vrati>*,.vrati>.work>.wmain>*{transition:transform .28s var(--e),opacity .28s}
 /* pokret */
 @keyframes ud{from{opacity:0;transform:translate3d(34px,10px,0)}}@keyframes ul{from{opacity:0;transform:translate3d(-34px,10px,0)}}@keyframes luk{from{stroke-dasharray:0 1440}}@keyframes puls{from{transform:scale(1);opacity:.7}to{transform:scale(3.4);opacity:0}}@keyframes siri{from{transform:scaleX(0)}}@keyframes stup{from{transform:scaleY(0)}}@keyframes dolje{from{transform:translateY(46px);opacity:0}}@keyframes pojava{from{opacity:0}}
 .ud>*,.ud>:is(.home2,.trd,.work,.two)>*>*{animation:ud .6s var(--e) backwards}.ul>*,.ul>:is(.home2,.trd,.work,.two)>*>*{animation:ul .6s var(--e) backwards}.ud>:is(.home2,.trd,.work,.two),.ul>:is(.home2,.trd,.work,.two){animation:none}
 :is(.ud,.ul)>:nth-child(2),:is(.ud,.ul)>:is(.home2,.trd,.work,.two)>*>:nth-child(2){animation-delay:.055s}:is(.ud,.ul)>:nth-child(3),:is(.ud,.ul)>:is(.home2,.trd,.work,.two)>*>:nth-child(3){animation-delay:.11s}:is(.ud,.ul)>:nth-child(4),:is(.ud,.ul)>:is(.home2,.trd,.work,.two)>*>:nth-child(4){animation-delay:.165s}:is(.ud,.ul)>:nth-child(n+5),:is(.ud,.ul)>:is(.home2,.trd,.work,.two)>*>:nth-child(n+5){animation-delay:.22s}
 :is(.ud,.ul) .meter i{transform-origin:0 50%;animation:siri .9s .15s var(--e) backwards}:is(.ud,.ul) :is(.bars,.cols) i{transform-origin:50% 100%;animation:stup .8s .15s var(--e) backwards}
 #app:not(.ud,.ul) .luk{animation:none}
+main:is(.ud,.ul)>.glava,main:is(.ud,.ul)>.work>.wmain>.glava{animation:pojava .28s ease backwards;animation-delay:0s}main:is(.ud,.ul)>.work{animation:none}
 /* bočni popis u Poslu ulazi kao cjelina, da se pri ulasku ne pojave trake za listanje */
 .side2{scrollbar-width:none}.side2::-webkit-scrollbar{display:none}:is(.ud,.ul)>.work>.side2>*{animation:none}:is(.ud,.ul)>.work>.side2{animation:pojava .4s ease backwards}

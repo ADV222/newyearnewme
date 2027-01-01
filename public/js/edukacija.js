@@ -78,7 +78,7 @@ function renderEd(root){
       cur.own ? btn('Uredi',()=>open('lesson',cur.own)) : cur.drive ? btn('Dodaj tekst',()=>open('lesson',{drive:cur.id,title:cur.title,topic:cur.topic})) : btn('Obriši',arm(async()=>{ try { if (cur.asset&&assets) await assets.delete(cur.asset) } catch(e){} V.lesson = null; remove(cur.id) }))));
     return;
   }
-  root.append(h('h1',{textContent:'Edukacija'}));
+  root.append(naslov('Edukacija'));
   const dbx = !V.topic && driveBox(); if (dbx) root.append(dbx);
   const note = {loading:'Čitam videa s Drivea…',nofolder:`Na Driveu nema mape ${FOLDER}. Napravi je, a unutra podmapu za svaku temu.`,error:'Drive se nije učitao: '+drive.msg}[drive.state];
   if (V.topic && ts.includes(V.topic)){

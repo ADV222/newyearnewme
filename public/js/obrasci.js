@@ -2,6 +2,8 @@
 const drafts = {}; let lastAdd = null;
 const dkey = c => c && c[0]+':'+(c[1]?.id||c[1]?.kind||c[1]?.plan||(typeof c[1]==='string'?c[1]:''));
 const isAdd = c => c && ['item','sched','daily','plan','wtask'].includes(c[0]) && !c[1]?.id;
+/* polje za tekst je visoko jedan red i raste dok pišeš */
+const rasti = e => { e.style.height = '50px'; if (e.scrollHeight>52) e.style.height = Math.min(260,e.scrollHeight)+'px' };
 function form(title, fields, onSave, o={}){
   const dlg = $('dlg'), inp = {}, elOf = {}, me = cur, key = dkey(cur), dr = drafts[key], err = h('div',{className:'warn',role:'alert'}), info = h('p',{style:'font-weight:600'}); let ack = null;
   const sub = h('button',{textContent:o.label||'Spremi',className:'p',style:'flex:1'});
@@ -12,7 +14,7 @@ function form(title, fields, onSave, o={}){
       return h('div',{}, h('label',{textContent:f.label,style:'margin-bottom:6px'}), h('div',{className:'days'}, ...[1,2,3,4,5,6,0].map(i=>h('label',{},b[i],DAYS[i])))) }
     if (f.type==='checks'){ const b = f.options.map(x=>h('input',{type:'checkbox',checked:dr?.[f.name]?dr[f.name].includes(x[0]):x[2],style:'width:22px;height:22px;margin:0;appearance:auto;-webkit-appearance:auto;flex:none'})); inp[f.name] = b; b.vals = f.options.map(x=>x[0]);
       return h('div',{}, ...f.options.map((x,i)=>h('label',{className:'row nw',style:'padding:10px 0;font-size:16px;color:var(--ink)'},b[i],x[1]))) }
-    const e = f.options ? h('select',{}, ...f.options.map(x=>h('option',{value:x[0],textContent:x[1]}))) : f.type==='area' ? h('textarea') : h('input',{type:f.type||'text'});
+    const e = f.options ? h('select',{}, ...f.options.map(x=>h('option',{value:x[0],textContent:x[1]}))) : f.type==='area' ? h('textarea',{className:'rast',rows:1,oninput:e=>rasti(e.target)}) : h('input',{type:f.type||'text'});
     if (f.type==='number'){ e.inputMode = 'decimal'; e.step = 'any' }
     if (f.ph) e.placeholder = f.ph;
     e.id = 'f-'+f.name; e.value = val ?? ''; inp[f.name] = e; return h('label',{className:f.half?'half':''}, f.label, e); })() });
@@ -25,7 +27,7 @@ function form(title, fields, onSave, o={}){
     const msg = onSave(read()); if (msg) err.textContent = msg; else { delete drafts[key]; if (cur===me && f.isConnected) dlg.close() } }},
     h('h2',{textContent:title}), dr && h('div',{className:'sp'}, mute('Nastavljaš gdje si stao.'), btn('Ispočetka',()=>{ delete drafts[key]; isAdd(me) && me[0]!=='wtask' ? open('pick') : open(...me) })), o.note && mute(o.note), ...els, o.info && info, o.extra, err, h('div',{className:'row'}, sub, btn('Odustani',()=>{ delete drafts[key]; dlg.close() })));
   if (inp.title && !Array.isArray(inp.title)) for (const k in inp) if (inp[k].onTitle){ const go = () => inp[k].onTitle(inp.title.value||''); inp.title.addEventListener('input',go); go() }
-  refresh(); dlg.replaceChildren(f); if (!dlg.open) dlg.showModal();
+  refresh(); dlg.replaceChildren(f); if (!dlg.open) dlg.showModal(); f.querySelectorAll('.rast').forEach(rasti);
 }
 const delBtn = id => id && btn('Obriši',arm(()=>{ delete drafts[dkey(cur)]; remove(id); $('dlg').close() }));
 const flexField = v => ({name:'flex',label:'Može li se odgoditi?',options:[['no','Neodgodivo: nikad se ne miče'],['maybe','Potencijalno odgodivo: ako baš mora'],['yes','Odgodivo: može i drugi dan']],value:v});

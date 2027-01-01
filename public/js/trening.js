@@ -41,13 +41,14 @@ function renderHome(root){
 /* početna na mobitelu stane u jedan zaslon: prvo se smanji krug, pa se sklone obavljene stvari, brojke (samo dok čeka „Pročitao sam“) i na kraju višak redova */
 function stane(root){
   if (V.tab!=='home' || wide() || isNewbie()) return; const l = root.querySelector('.lista'), k = root.querySelector('.krug'); if (!l || !k) return;
-  const vise = () => root.scrollHeight>root.clientHeight+1, redovi = () => [...l.querySelectorAll('.red')]; let n = 0;
+  root.classList.remove('mora'); const vise = () => root.scrollHeight>root.clientHeight+1, redovi = () => [...l.querySelectorAll('.red')]; let n = 0;
   const jos = h('button',{type:'button',className:'jos',onclick:()=>{ if (locked()) return toast('Prvo klikni „Pročitao sam“.'); V.offset = 0; V.view = 'dan'; go('ob') }}), makni = e => { e.remove(); n++; jos.textContent = 'i još '+n; if (!jos.isConnected) l.append(jos) };
   for (const e of redovi().filter(x=>x.classList.contains('done'))) if (vise()) makni(e);
   if (vise() && locked()) root.querySelector('.brojke')?.remove();
   for (const e of redovi().reverse()) if (vise() && redovi().length>3) makni(e);
   if (vise()) root.querySelector('.brojke')?.remove();
   for (const e of redovi().reverse()) if (vise() && redovi().length>1) makni(e);
+  root.classList.toggle('mora',vise());
 }
 { let vis = innerHeight, t; addEventListener('resize',()=>{ clearTimeout(t); t = setTimeout(()=>{ if (ready && V.tab==='home' && !wide() && !$('dlg').open && Math.abs(innerHeight-vis)>8){ vis = innerHeight; render() } },150) }) }
 /* tri brojke na početnoj; dodir vodi na detalje */
@@ -79,7 +80,7 @@ function tiles(){
   const tile = (c,name,s,fn) => h('button',{type:'button',className:c,disabled:!fn,onclick:fn}, h('span',{className:'sp'}, h('span',{className:'cdot'}, svg(c)), fn && arrow()), h('span',{}, h('b',{textContent:name}), h('small',{textContent:s})));
   return h('div',{className:'tiles'},
     tile('tr','Trening',n('tr')?'Danas te čeka '+d.rows.find(r=>r.i.cat==='tr').i.it.title:'Dnevnik, kalorije, san',()=>go('tr')), tile('ed','Edukacija',n('ed')?'Danas planirano: '+n('ed'):'Teme, tekst i videa',()=>go('ed')),
-    tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')), tile('cl','Kalendar','Mjesec, tjedan i što slijedi',()=>{ V.offset = 0; V.month = null; go('cl') }), tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }), tile('dn','Dnevnik','Dolazi kasnije'));
+    tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')), tile('cl','Kalendar','Mjesec i što je koji dan',()=>{ V.offset = 0; V.month = null; go('cl') }), tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }), tile('dn','Dnevnik','Dolazi kasnije'));
 }
 
 /* ---- trening ---- */
