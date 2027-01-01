@@ -11,7 +11,7 @@ nogomet:['spo','Nogomet, rekreativno',7,'l'],nogometn:['spo','Nogomet, utakmica'
 const OLDACT = ['gym','gym','trcanje','hodanje','bicikl','nogomet','plivanje','ostalo'];
 const actOf = p => ACT_[p?.act] ? p.act : OLDACT[p?.sport] || 'gym';
 const kgNow = () => settings.profile?.kg || 75;
-const perH = (act,own,rpe) => num(own)>0 ? num(own) : (act==='gym' && rpe ? {1:3.5,2:5,3:6,4:6}[rpe] : ACT_[act][2])*kgNow();
+const perH = (act,own,rpe,tez) => num(own)>0 ? num(own) : (act==='gym' && tez ? 3.5+Math.max(0,tez-2)/8*2.5 : act==='gym' && rpe ? {1:3.5,2:5,3:6,4:6}[rpe] : ACT_[act][2])*kgNow();
 const REGION = {koljeno:'l',kuk:'l',glezanj:'l',loza:'l',kvad:'l',list:'l',rame:'u',lakat:'u',zapesce:'u',gornja:'u',prsa:'u',ruka:'u'};
 const EXSRC = {
 pr:'Potisak s ravne klupe (šipka);Kosi potisak s bučicama;Potisak s bučicama na ravnoj klupi;Kosi potisak sa šipkom;Sklekovi;Razvlačenje bučicama;Križanje sajli;Propadanja za prsa;Potisak na spravi;Peck deck;Potisak s negativne klupe;Križanje sajli odozdo;Pullover s bučicom;Sklekovi s nogama na povišenju;Potisak na Smith spravi',

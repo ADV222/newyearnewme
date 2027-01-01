@@ -15,7 +15,7 @@ const MRE = [[/\bdonj|\blower/,['kv','lo','li','gl']],[/\bnog(?!omet)|\blegs?\b/
 const musInText = t => { const s = norm(t), m = new Set(); for (const [re,l] of MRE) if (re.test(s)) l.forEach(x=>m.add(x)); return Object.keys(MUS).filter(k=>m.has(k)) };
 function searchBox(ph,fn){ return h('input',{type:'text',placeholder:ph,autocomplete:'off',oninput:e=>fn(e.target.value),onkeydown:e=>{ if (e.key==='Enter') e.preventDefault() }}) }
 const pill = (l,on,fn) => { const b = btn(l,fn); b.setAttribute('aria-pressed',on); return b };
-function exField(init, touch, isLog){
+function exField(init, touch, isLog, otvori){
   let list = exList({exs:init||[]}), mus = new Set(), seen = '', q = '', openP = false;
   const el = h('div',{style:'display:grid;gap:10px'}), rows = h('div',{style:'display:grid;gap:8px'}), pick = h('div',{className:'card',style:'padding:14px'}), res = h('div',{className:'results'}), chips = h('div',{className:'col',style:'gap:4px'});
   const add = e => { const l = lastEx(e.n); list.push({n:e.n,m:e.m,sets:l ? l.sets.map(x=>({r:x.r,kg:''})) : [{r:'10',kg:''}]}); drawRows(); drawRes(); touch() };
@@ -39,7 +39,7 @@ function exField(init, touch, isLog){
     const top = res.scrollTop; res.replaceChildren(...r.map(e=>{ const on = list.some(x=>x.n===e.n); return h('button',{type:'button',className:on?'on':'',onclick:()=>{ if (on){ list = list.filter(x=>x.n!==e.n); drawRows(); drawRes(); touch() } else add(e) }}, h('span',{textContent:e.n}), h('small',{textContent:on?'dodano':musName(e.m)})) }), q.trim()&&!r.some(e=>norm(e.n)===nq) ? h('button',{type:'button',onclick:()=>add({n:q.trim(),m:mus.size===1?GRP[[...mus][0]][1][0]:null})}, h('span',{textContent:'Dodaj svoju: '+q.trim()})) : ''); res.scrollTop = top };
   const tog = btn('Dodaj vježbe',()=>{ openP = !openP; pick.hidden = !openP; tog.textContent = openP?'Zatvori popis':'Dodaj vježbe'; if (openP) drawRes() });
   pick.hidden = true; pick.append(searchBox('Traži ili upiši svoju',v=>{ q = v; drawRes() }), chips, res);
-  el.append(h('label',{textContent:isLog?'Što si stvarno napravio':'Vježbe i koliko ćeš napraviti'}), rows, h('div',{}, tog), pick); drawRows();
+  el.append(h('label',{textContent:isLog?'Što si stvarno napravio':'Vježbe i koliko ćeš napraviti'}), rows, h('div',{}, tog), pick); drawRows(); if (otvori) tog.click();
   return {el, onTitle:t=>{ const x = musInText(t), m = Object.keys(GRP).filter(g=>GRP[g][1].some(q=>x.includes(q))), k = m.join(); if (k!==seen){ seen = k; setM(m) } }, get:()=>list.map(e=>({...e,sets:e.sets.map(x=>({...x}))}))};
 }
 

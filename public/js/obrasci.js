@@ -69,21 +69,24 @@ function schedForm({plan:pid}={}){
   }, {check:v=>{ const p = get(v); return v.rep==='week' ? (v.days.length?clashFor({...p,days:v.days,time:v.time}):null) : clashFor({...p,kind:'event',date:v.date,time:v.time}) },
     show:v=>({date:v.rep==='one',days:v.rep==='week'}), info:v=>avgTxt(get(v))});
 }
-const RPE = {1:'Lagano',2:'Srednje',3:'Teško',4:'Do kraja'};
-function logForm({plan:pid,key,live}){
-  const T = live && L ? L : null; if (live && !T) return $('dlg').close();
-  const p = items[pid]||{}, i = dayItems(key).find(x=>x.id===pid), n = new Date(), alt = rdy(key,pid)?.alt, src = T ? T.exs.map(e=>({...e,sets:e.sets.filter(s=>s.ok).map(({r,kg})=>({r,kg}))})).filter(e=>e.sets.length) : alt || exList(p), a0 = alt ? 'gym' : actOf(p), own0 = alt ? '' : p.kcalh, est = v=>{ const act = p.id?a0:actIn(v); return v.kcal ? num(v.kcal) : perH(act,p.id?own0:v.kcalh,+v.rpe)*(+v.dur||0)/60 };
+/* težina treninga: od 1 do 10; stariji zapisi imaju samo jednu od četiri riječi */
+const RPE = {1:'Lagano',2:'Srednje',3:'Teško',4:'Do kraja'}, TEZ = ['','Jako lagano','Lagano','Lagano','Umjereno','Umjereno','Naporno','Teško','Teško','Jako teško','Do kraja'];
+const rpeOd = t => t ? t<=3?1:t<=6?2:t<=8?3:4 : null, tezTxt = l => l.tez ? `težina ${l.tez}/10` : RPE[l.rpe]||'';
+function tezField(v,touch){ v = +v||0; const o = h('b'), b = h('div',{className:'tez',role:'group',ariaLabel:'Koliko je bilo teško, od 1 do 10'}), draw = () => { o.textContent = v ? v+', '+TEZ[v].toLowerCase() : ''; [...b.children].forEach((x,i)=>{ x.setAttribute('aria-pressed',i+1===v); x.classList.toggle('do',i<v) }) };
+  b.append(...Array.from({length:10},(_,i)=>h('button',{type:'button',textContent:i+1,onclick:()=>{ v = v===i+1?0:i+1; draw(); touch?.() }}))); draw(); return {el:h('div',{style:'display:grid;gap:8px'}, h('div',{className:'sp'}, h('span',{className:'lab',textContent:'Koliko je bilo teško?'}), o), b),get:()=>v||null} }
+function logForm({plan:pid,key}){
+  const p = items[pid]||{}, i = dayItems(key).find(x=>x.id===pid), n = new Date(), alt = rdy(key,pid)?.alt, src = alt || exList(p), a0 = alt ? 'gym' : actOf(p), own0 = alt ? '' : p.kcalh, est = v=>{ const act = p.id?a0:actIn(v); return v.kcal ? num(v.kcal) : perH(act,p.id?own0:v.kcalh,null,v.tez||5)*(+v.dur||0)/60 };
   form('Kako je prošlo?', [{name:'title',label:'Trening',value:p.title&&rdy(key,pid)?.alt?p.title+' (zamjena)':p.title}, ...(p.id?[]:actFields('gym','')),
-    {name:'exs',type:'node',value:src.map(e=>({...e,plan:T?e.plan:setTxt(e)})),make:(v,t)=>exField(v,t,true)},
-    {name:'dur',half:1,label:'Stvarno trajalo (min)',type:'number',ph:p.dur?'plan '+p.dur:'',value:T?Math.max(1,Math.round(liveSecs()/60)):''}, {name:'start',half:1,label:'Počeo u',type:'time',value:T?fmt(new Date(T.start).getHours()*60+new Date(T.start).getMinutes()):i?.s!=null?fmt(i.s):fmt(Math.max(0,n.getHours()*60+n.getMinutes()-(p.dur||60)))},
+    {name:'exs',type:'node',value:src.map(e=>({...e,plan:setTxt(e)})),make:(v,t)=>exField(v,t,true)},
+    {name:'dur',half:1,label:'Stvarno trajalo (min)',type:'number',ph:p.dur?'plan '+p.dur:'',value:''}, {name:'start',half:1,label:'Počeo u',type:'time',value:i?.s!=null?fmt(i.s):fmt(Math.max(0,n.getHours()*60+n.getMinutes()-(p.dur||60)))},
     {name:'ready',label:'Koliko ti je trebalo doma i pod tuš (min)? Ako još nisi, ostavi prazno.',type:'number'},
-    {name:'rpe',half:1,label:'Koliko teško',options:Object.entries(RPE),value:2}, {name:'kcal',half:1,label:'Potrošene kcal',type:'number',ph:'ako znaš'}, {name:'note',label:'Bilješka (po želji)',value:''}], v=>{
+    {name:'tez',type:'node',value:null,make:tezField}, {name:'kcal',label:'Potrošene kcal',type:'number',ph:'ako znaš'}, {name:'note',label:'Bilješka (po želji)',value:''}], v=>{
     if (!v.title) return 'Upiši naziv.'; if (!(+v.dur>0 && +v.dur<=600)) return 'Upiši koliko je stvarno trajalo.'; if (v.ready && !(+v.ready>0 && +v.ready<=480)) return 'Provjeri minute za put i tuš.'; if (v.kcal && !(num(v.kcal)>0 && num(v.kcal)<10000)) return 'Provjeri kalorije.';
-    const id = newId(), act = p.id?a0:actIn(v), ex = act==='gym'?v.exs:[], l = {id,kind:'log',plan:pid||null,date:key,title:v.title,act,exs:ex,what:ex.length?ex.map(exTxt).join('\n'):act==='gym'?'':ACT_[act][1],start:v.start,dur:+v.dur,ready:+v.ready||null,rpe:+v.rpe,note:v.note};
-    save(l,true); putKcal(l,est(v)); if (T) endLive();
+    const id = newId(), act = p.id?a0:actIn(v), ex = act==='gym'?v.exs:[], l = {id,kind:'log',plan:pid||null,date:key,title:v.title,act,exs:ex,what:ex.length?ex.map(exTxt).join('\n'):act==='gym'?'':ACT_[act][1],start:v.start,dur:+v.dur,ready:+v.ready||null,tez:v.tez,rpe:rpeOd(v.tez),note:v.note};
+    save(l,true); putKcal(l,est(v));
     if (p.id) save(p.kind==='task'?{...p,doneOn:key}:{...p,done:{...(p.done||{}),[key]:true}},true);
     V.sub = 'dnevnik'; V.log = id; go('tr'); advise(id);
-  },{note:T&&T.exs.some(e=>e.sets.some(s=>!s.ok))?'Upisane su samo serije koje si označio kao gotove.':'',show:v=>p.id?{exs:a0==='gym'}:{...actShow(v),exs:v.type==='gym'},info:v=>v.kcal ? `U kalorije ide ${Math.round(num(v.kcal))||0} kcal.` : +v.dur>0 ? `U kalorije ide oko ${Math.round(est(v))} kcal. Ako znaš točno, upiši gore.` : actInfo(p.id?a0:actIn(v),p.id?own0:v.kcalh,+v.rpe)});
+  },{show:v=>p.id?{exs:a0==='gym'}:{...actShow(v),exs:v.type==='gym'},info:v=>v.kcal ? `U kalorije ide ${Math.round(num(v.kcal))||0} kcal.` : +v.dur>0 ? `U kalorije ide oko ${Math.round(est(v))} kcal. Ako znaš točno, upiši gore.` : actInfo(p.id?a0:actIn(v),p.id?own0:v.kcalh)});
 }
 function skipForm({plan:pid,key}){
   form('Nisi trenirao', [{name:'a',label:'Što s treningom?',options:[['day','Prebaci na drugi dan'],['cancel','Preskoči ga']]}, {name:'date',half:1,label:'Dan',type:'date',value:addDays(key,1)}, {name:'time',half:1,label:'Vrijeme (po želji)',type:'time'}, {name:'note',label:'Zašto (po želji)'}], v=>{

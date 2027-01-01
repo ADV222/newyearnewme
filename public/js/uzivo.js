@@ -15,7 +15,7 @@ document.addEventListener('visibilitychange',()=>{ if (!document.hidden){ awake(
 function startLive({plan:pid,key}={}){
   unlock(); if (L){ toast('Trening već traje.'); return go('live') }
   const p = items[pid]||{}, alt = rdy(key,pid)?.alt, gym = alt || !p.id || actOf(p)==='gym';
-  L = {id:'live',kind:'live',run:newId(),plan:p.id||null,key:key||today(),title:p.title?p.title+(alt?' (zamjena)':''):'Trening bez plana',gym,start:Date.now(),off:0,pausedAt:null,rest:null,
+  L = {id:'live',kind:'live',run:newId(),plan:p.id||null,key:key||today(),title:p.title?p.title+(alt?' (zamjena)':''):'Slobodni trening',gym,start:Date.now(),off:0,pausedAt:null,rest:null,
     exs:gym?(alt?exList({exs:alt}):p.id?exList(p):[]).map(e=>{ const l = lastEx(e.n); return {n:e.n,m:e.m||null,plan:setTxt(e),rest:e.rest??90,sets:e.sets.map((x,n)=>({r:x.r,kg:x.kg||(l?String(l.sets[Math.min(n,l.sets.length-1)].kg||''):''),ok:false}))} }):[]};
   saveLive(); awake(); go('live');
 }
@@ -53,7 +53,7 @@ function renderLive(root){ root.append(h('div',{id:'livewrap',className:'col'}))
 function drawLive(el){
   const w0 = el || $('livewrap'); if (!w0 || !L) return; if (!w0.querySelector('.lrest')) w0.replaceChildren(h('div',{className:'lhead'}), h('div',{className:'col lrest'})); const lh = w0.firstChild, w = w0.lastChild; const sets = allSets(), done = sets.filter(x=>x.s.ok).length, cur = nextSet();
   { const tij = L.gym && L.exs.some(e=>e.m) && liveModel(); lh.classList.toggle('ima',!!tij); if (tij && tij.parentNode!==lh) lh.replaceChildren(tij); else if (!tij) lh.replaceChildren(); while (lh.childNodes.length>(tij?1:0)) lh.lastChild.remove(); lh.append(h('div',{className:'ltxt'}, h('p',{className:'mute',textContent:L.title}), h('div',{id:'ltime',className:'big num',role:'timer',textContent:clock(liveSecs())}), L.pausedAt && h('p',{className:'warn',textContent:'Pauza'}), sets.length>0 && h('div',{style:'margin-top:14px;display:grid;gap:6px'}, h('div',{className:'meter tr'}, h('i',{style:`width:${done/sets.length*100}%`})), mute(`Serije: ${done} od ${sets.length}`)))) }
-  w.replaceChildren(h('div',{className:'row'}, btn(L.pausedAt?'Nastavi':'Pauza',pauseLive), btn('Završi trening',()=>{ delete drafts['log:'+(L.plan||'')]; open('log',{plan:L.plan,key:L.key,live:true}) },'p')),
+  w.replaceChildren(h('div',{className:'row'}, btn(L.pausedAt?'Nastavi':'Pauza',pauseLive), btn('Završi trening',()=>open('zavrsi'),'p')),
     ...L.exs.map((e,i)=>{ const l = lastEx(e.n), sel = h('select',{ariaLabel:'Odmor između serija: '+e.n,onchange:x=>setRest(i,+x.target.value)}, ...[...new Set([...RESTS,e.rest])].sort((a,b)=>a-b).map(s=>h('option',{value:s,textContent:restT(s)}))); sel.value = e.rest;
       return h('div',{className:'card exr'+(e.sets.every(s=>s.ok)?' alldone':'')}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{textContent:e.n,style:'font-size:18px'}), h('div',{className:'mute',textContent:[e.plan&&'plan '+e.plan,l&&'prošli put '+setTxt(l)].filter(Boolean).join(' · ')})), h('label',{className:'rest'},'Odmor',sel)),
         h('div',{className:'sets mute'}, h('span',{textContent:'Serija'}), h('span',{textContent:'Ponavljanja'}), h('span',{textContent:'kg'}), h('span')),
@@ -63,4 +63,33 @@ function drawLive(el){
     h('div',{className:'row'}, L.gym && btn('Dodaj vježbu',()=>open('liveadd')), btn(settings.tips===false?'Uključi savjete':'Isključi savjete',()=>{ save({...settings,tips:settings.tips===false},true); drawLive(); drawBar() }), btn('Odbaci trening',arm(()=>{ endLive(); go('tr') }))),
     L.gym && mute('Odmor kreće kad označiš seriju. Zvuk radi dok je aplikacija otvorena i zaslon upaljen.'));
 }
-const liveAdd = () => form('Dodaj vježbe',[{name:'exs',type:'node',value:[],make:(v,t)=>exField(v,t)}],v=>{ if (!v.exs.length) return 'Odaberi barem jednu vježbu.'; if (!L) return; L.exs.push(...v.exs.map(e=>({n:e.n,m:e.m||null,plan:'',rest:e.rest??90,sets:e.sets.map(s=>({r:s.r,kg:s.kg,ok:false}))}))); saveLive(); drawLive(); drawBar() });
+const liveAdd = () => form('Dodaj vježbe',[{name:'exs',type:'node',value:[],make:(v,t)=>exField(v,t,false,true)}],v=>{ if (!v.exs.length) return 'Odaberi barem jednu vježbu.'; if (!L) return; L.exs.push(...v.exs.map(e=>({n:e.n,m:e.m||null,plan:'',rest:e.rest??90,sets:e.sets.map(s=>({r:s.r,kg:s.kg,ok:false}))}))); saveLive(); drawLive(); drawBar() });
+
+/* ---- početak treninga ----
+   Današnji planirani trening kreće odmah; ako ga nema, biraš spremljeni ili slobodni. */
+const danasTr = () => dayItems(today()).filter(i=>i.cat==='tr' && !i.done);
+function zapocni(pid){ if (L) return go('live'); const t = today(), l = danasTr(); if (!pid && l.length!==1) return open('pokreni'); const id = pid||l[0].id, i = l.find(x=>x.id===id);
+  /* kod prijavljene ozljede prvo pita jesi li dobro */
+  const a = rdy(t,id), q = i && !(a?.ok==='da'||a?.alt) && injAsk(i);
+  if (q){ q.className = 'pick'; q.addEventListener('click',e=>{ if (!e.target.closest('button')) return; setTimeout(()=>{ if (!q.isConnected) return; $('dlg').close(); zapocni(id) }) }); $('dlg').replaceChildren(q); if (!$('dlg').open) $('dlg').showModal(); return }
+  if ($('dlg').open) $('dlg').close(); startLive({plan:id,key:t}) }
+function slobodni(){ $('dlg').close(); startLive({key:today()}); setTimeout(()=>open('liveadd'),250) }
+function pokreniForm(){ const t = danasTr(), ids = new Set(t.map(i=>i.id)), svi = kind('routine').filter(i=>catOf(i)==='tr'&&!ids.has(i.id)), opis = p => [actOf(p)==='gym'?exList(p).length&&'vježbi: '+exList(p).length:ACT_[actOf(p)][1],'oko '+mins(avgOf(p).dur)].filter(Boolean).join(' · ');
+  sheet('Koji trening?', ...t.map(i=>big(i.it.title,'Danas u planu · '+opis(i.it),()=>zapocni(i.id))), ...svi.map(p=>big(p.title,opis(p),()=>zapocni(p.id))), big('Slobodni trening','Sam dodaješ vježbe dok treniraš',slobodni)) }
+const gumbTr = () => { const l = danasTr(), x = L ? L.title : l.length===1 ? l[0].it.title : ''; return h('div',{className:'kreni'}, h('button',{type:'button',className:'p',onclick:()=>zapocni()}, h('b',{textContent:L?'Nastavi trening':'Započni trening'}), x && h('small',{textContent:x})), !L && l.length===1 && btn('Drugi',()=>open('pokreni'))) };
+
+/* ---- kraj treninga: sve na jednom zaslonu, ništa nije obavezno ---- */
+function zavrsiForm(){ if (!L) return $('dlg').close(); const T = L, p = items[T.plan]||{}, act = T.gym?'gym':actOf(p), svih = allSets().length, ok = allSets().filter(x=>x.s.ok).length; let min = Math.max(1,Math.round(liveSecs()/60)), sve = false;
+  const traj = h('div',{className:'big num'}), proc = h('b'), err = h('p',{className:'warn',role:'alert'}), kc = h('input',{id:'f-kcal',type:'text',inputMode:'numeric',autocomplete:'off',maxLength:5,ariaLabel:'Potrošene kalorije, ako znaš točan broj',placeholder:'kcal'});
+  const tez = tezField(null,()=>draw()), est = () => Math.round(perH(act,T.gym?'':p.kcalh,null,tez.get()||5)*min/60/5)*5, draw = () => { traj.textContent = mins(min); proc.textContent = `oko ${est()} kcal` };
+  const upis = h('input',{id:'f-dur',type:'text',inputMode:'numeric',maxLength:3,hidden:true,ariaLabel:'Trajanje u minutama',oninput:()=>{ const n = Math.round(num(upis.value)); if (n>0 && n<=600){ min = n; draw() } }}), isp = btn('Ispravi',()=>{ upis.hidden = !upis.hidden; traj.hidden = !upis.hidden; isp.textContent = upis.hidden?'Ispravi':'U redu'; if (!upis.hidden){ upis.value = min; upis.focus(); upis.select() } });
+  const ser = svih>ok && h('button',{type:'button',className:'srow',onclick:()=>{ sve = !sve; ser.setAttribute('aria-pressed',sve); ser.firstChild.textContent = sve?`Upisujem svih ${svih} serija`:`Označio si ${ok} od ${svih} serija` }}, h('span',{textContent:`Označio si ${ok} od ${svih} serija`}), h('span',{className:'st',textContent:'Upiši sve'})); if (ser) ser.setAttribute('aria-pressed',false);
+  draw();
+  $('dlg').replaceChildren(h('form',{className:'zav',noValidate:true,onsubmit:e=>{ e.preventDefault(); if (L!==T && L?.run!==T.run) return $('dlg').close(); const k = kc.value.trim(); if (!upis.hidden){ const n = Math.round(num(upis.value)); if (!(n>0 && n<=600)) return void(err.textContent = 'Trajanje mora biti od 1 do 600 min.') } if (k && !(num(k)>0 && num(k)<10000)) return void(err.textContent = 'Provjeri kalorije.');
+      const d = new Date(T.start), ex = T.gym ? T.exs.map(e=>({n:e.n,m:e.m,plan:e.plan,rest:e.rest,sets:e.sets.filter(s=>sve||s.ok).map(({r,kg})=>({r,kg}))})).filter(e=>e.sets.length) : [], id = newId();
+      const l = {id,kind:'log',plan:T.plan||null,date:T.key,title:T.title,act,exs:ex,what:ex.length?ex.map(exTxt).join('\n'):act==='gym'?'':ACT_[act][1],start:fmt(d.getHours()*60+d.getMinutes()),dur:min,ready:null,tez:tez.get(),rpe:rpeOd(tez.get()),note:''};
+      save(l,true); putKcal(l,k?num(k):est()); if (p.id) save(p.kind==='task'?{...p,doneOn:T.key}:{...p,done:{...(p.done||{}),[T.key]:true}},true); endLive(); V.sub = 'dnevnik'; V.log = id; go('tr'); advise(id) }},
+    h('div',{}, h('p',{className:'mute',textContent:(/trening/i.test(T.title)?T.title:`Trening „${T.title}“`)+' je trajao'}), h('div',{className:'sp'}, traj, upis, isp)), tez.el,
+    h('div',{className:'kal'}, h('p',{}, 'Mislim da si potrošio ', proc, '.'), h('label',{}, h('span',{textContent:'Znaš točan broj?'}), kc)), ser||'', err,
+    h('div',{className:'row nw'}, h('button',{className:'p',textContent:'Završi trening',style:'flex:1'}), btn('Natrag',()=>$('dlg').close()))));
+  if (!$('dlg').open) $('dlg').showModal(); $('dlg').querySelector('.zav>.row .p').focus({preventScroll:true}) }
