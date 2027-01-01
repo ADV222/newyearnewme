@@ -4,14 +4,15 @@ const PLANQ = {hobi:['hn','hm','hobi'],posao:['pn','pm','posao']};
 const spread = n => ({1:[3],2:[2,5],3:[1,3,5],4:[1,2,4,6],5:[1,2,3,4,5],6:[1,2,3,4,5,6],7:[0,1,2,3,4,5,6]}[n]||[3]);
 const isNewbie = () => !settings.name || !settings.onb || V.wizOpen;
 function renderHello(root){
-  const w = V.wiz ||= {step:0,name:settings.name||'',cm:settings.profile?.cm||'',kg:settings.profile?.kg||'',goals:[],...(settings.goals||{})}; w.step ??= 0;
+  const w = V.wiz ||= {step:0,name:settings.name||'',cm:settings.profile?.cm||'',kg:settings.profile?.kg||'',sex:settings.profile?.sex||'m',goals:[],...(settings.goals||{})}; w.step ??= 0;
   const box = h('div',{id:'wiz',className:'col',style:'max-width:560px;width:100%'}); root.append(box);
-  const steps = () => ['ja','cilj',...Object.keys(GOALS).filter(g=>w.goals.includes(g)),'kraj'];
+  const steps = () => ['ja','model','cilj',...Object.keys(GOALS).filter(g=>w.goals.includes(g)),'kraj'];
   const text = (k,l,o={}) => h('label',{},l,h('input',{id:'w-'+k,type:'text',inputMode:o.num?'decimal':'text',value:w[k]??'',placeholder:o.ph||'',maxLength:80,autocomplete:o.ac||'off',oninput:e=>{ w[k] = e.target.value }}));
   const pick = (k,l,opts,multi) => { const row = h('div',{className:'seg'}), draw = () => row.replaceChildren(...opts.map(o=>pill(o,multi?(w[k]||[]).includes(o):w[k]===o,()=>{ if (multi){ const s = new Set(w[k]||[]); s.has(o)?s.delete(o):s.add(o); w[k] = [...s] } else w[k] = o; draw() }))); draw(); return h('div',{style:'display:grid;gap:8px'}, h('p',{textContent:l,style:'font-weight:600'}), row) };
   const Q = {
     ja:()=>[settings.name?'Tvoji podaci':'Bok! Upoznajmo se.','Visinu i težinu koristim za izračun kalorija.',[text('name','Kako se zoveš?',{ac:'given-name'}),h('div',{className:'half2'},text('cm','Visina (cm)',{num:1}),text('kg','Težina (kg)',{num:1}))],
       ()=>!w.name.trim()?'Upiši ime.':!(num(w.cm)>=120&&num(w.cm)<=230)?'Upiši visinu u centimetrima, npr. 180.':!(num(w.kg)>=35&&num(w.kg)<=300)?'Upiši težinu u kilogramima, npr. 80.':''],
+    model:()=>['Koji model želiš vidjeti?','Na njemu ti pokazujemo koji se mišići još oporavljaju. Isti podatak ide i u izračun kalorija.',[modelIzbor(w.sex,k=>{ w.sex = k })],()=>''],
     cilj:()=>['Što želiš postići?','Odaberi jedno ili više.',[(()=>{ const b = h('div',{className:'pick'}), draw = () => b.replaceChildren(...Object.entries(GOALS).map(([k,[t,s]])=>{ const e = h('button',{type:'button',onclick:()=>{ w.goals = w.goals.includes(k)?w.goals.filter(x=>x!==k):[...w.goals,k]; draw() }}, t, h('small',{textContent:s})); e.setAttribute('aria-pressed',w.goals.includes(k)); return e })); draw(); return b })()],()=>w.goals.length?'':'Odaberi barem jedan cilj.'],
     hobi:()=>['Tvoj hobi','',[text('ht','Koji hobi?',{ph:'npr. gitara, fotografija'}),text('hg','Što želiš postići?',{ph:'npr. odsvirati 5 pjesama'}),pick('hn','Koliko puta tjedno?',['1','2','3','4','5','6','7']),pick('hm','Koliko dugo odjednom?',['20 min','30 min','45 min','60 min','90 min'])],()=>!w.ht?.trim()?'Upiši koji hobi.':!w.hn||!w.hm?'Odaberi koliko često i koliko dugo.':''],
     posao:()=>['Tvoj posao','',[text('pt','Čime se baviš?',{ph:'npr. montaža videa, studij'}),text('pg','Što želiš postići?',{ph:'npr. dva nova klijenta mjesečno'}),pick('pw','Kakvo ti je radno vrijeme?',['Fiksno','Promjenjivo','Radim kad stignem']),pick('pn','Koliko puta tjedno želiš raditi na tom cilju?',['1','2','3','4','5','6','7']),pick('pm','Koliko dugo odjednom?',['30 min','45 min','60 min','90 min','120 min'])],()=>!w.pt?.trim()?'Upiši čime se baviš.':!w.pn||!w.pm?'Odaberi koliko često i koliko dugo.':''],
@@ -23,9 +24,9 @@ function renderHello(root){
     box.replaceChildren(h('div',{style:'display:grid;gap:10px'}, h('div',{className:'meter',style:'height:6px'}, h('i',{style:`width:${(w.step+1)/l.length*100}%`})), mute(`Korak ${w.step+1} od ${l.length}`)), h('div',{}, h('h1',{textContent:title}), sub && h('p',{className:'sumline',style:'margin-top:8px',textContent:sub})),
       h('form',{style:'gap:20px',noValidate:true,onsubmit:e=>{ e.preventDefault(); const m = ok(); if (m) return void(err.textContent = m); if (!last){ w.step++; draw(); scrollTo(0,0) } else finish() }}, ...els, err, h('div',{className:'row'}, h('button',{className:'p',style:'flex:1;min-height:54px;border-radius:27px',textContent:last?'Gotovo':'Dalje'}), w.step>0 && btn('Natrag',()=>{ w.step--; draw() }), V.wizOpen && settings.onb && btn('Odustani',()=>{ V.wizOpen = false; V.wiz = null; box.remove(); go('home') }))));
     if (w.step===0 && !settings.onb && window.racun) box.append(sec('Već koristiš Moj dan?', mute('Učitaj kopiju iz druge verzije i preskoči upoznavanje.'), h('div',{}, importBtn()))) };
-  const finish = () => { const {step,name,cm,kg,addhobi,addposao,...g} = w;
+  const finish = () => { const {step,name,cm,kg,sex,addhobi,addposao,...g} = w;
     for (const k of Object.keys(PLANQ)) if (w['add'+k] && w.goals.includes(k)){ const [n,m] = PLANQ[k], dur = parseInt(w[m]); save({id:newId(),kind:'routine',cat:k==='hobi'?'ed':'ob',goal:k,title:(k==='hobi'?w.ht:w.pt).trim(),days:spread(+w[n]),dur,min:Math.min(dur,15),flex:'yes',prio:2,time:''},true) }
-    V.wizOpen = false; V.wiz = null; save({...settings,name:name.trim(),profile:{...(settings.profile||{}),cm:num(cm),kg:num(kg)},goals:g,onb:true},true); box.remove(); go('home') };
+    V.wizOpen = false; V.wiz = null; save({...settings,name:name.trim(),profile:{...(settings.profile||{}),cm:num(cm),kg:num(kg),sex},goals:g,onb:true},true); box.remove(); go('home') };
   draw();
 }
 const goalLines = () => { const g = settings.goals; if (!g) return []; const t = today(), mon = addDays(t,-((D(t).getDay()+6)%7)), cnt = k => kind('routine').filter(r=>r.goal===k).reduce((a,r)=>a+Object.entries(r.done||{}).filter(([d,v])=>v&&d>=mon&&d<=t).length,0);

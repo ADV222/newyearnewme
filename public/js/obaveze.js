@@ -18,17 +18,18 @@ function obDay(root){
     d.out.length>0 && sec('Ne stane u ovaj dan', ...d.out.map(i=>line(i)), V.offset===0 && h('div',{className:'row'}, btn('Dogovori što s time',()=>startDeal(t,'manual',true)))),
     d.done.length>0 && sec('Gotovo', h('div',{}, ...d.done.map(line))));
   const xl = innerWidth>=1700, mb = huge() && monthBlock(key,k=>{ V.month = k.slice(0,7); openDay(k) }); if (mb && !xl) side.prepend(mb);
-  root.append(h('div',{className:'two col'+(xl?' x3':'')}, ...(innerWidth<900?[side,main]:[main,side,xl&&mb])));
+  root.append(h('div',{className:'two col'+(xl?' x3':'')}, ...[main,side,xl&&mb]));
 }
 const line = i => h('div',{className:'it '+i.cat+(i.done?' done':'')}, h('i',{className:'dot'}), h('div',{className:'grow tap',onclick:()=>open('info',{id:i.id,key:i.key})}, h('b',{textContent:i.it.title}), h('div',{className:'mute',textContent:mins(i.dur)})), check(i.done,i.it.title,()=>toggle(i)));
 function dots(key){ const c = new Set(dayItems(key).map(i=>i.cat)); return h('span',{className:'dots'}, ...Object.keys(CAT).filter(x=>c.has(x)).map(x=>h('i',{className:x}))) }
 function timeline(d,key){
-  const px = 1.05, rows = [...d.rows,...d.done.filter(i=>i.s!=null).map(i=>({i,s:i.s,e:i.s+i.dur,t:0,done:true}))].sort((a,b)=>a.s-b.s);
-  const a = Math.floor(Math.min(d.wake,...rows.map(r=>r.s))/60)*60, z = Math.ceil(Math.max(d.end,...rows.map(r=>r.e+r.t))/60)*60, y = m => (m-a)*px, lane = h('div',{className:'lane'}), box = h('div',{className:'tl',style:`height:${y(z)+12}px`});
+  /* na mobitelu današnji raspored kreće od sad, a ne od buđenja */
+  const px = innerWidth<900?.84:1.05, od = key===today() && innerWidth<900 ? Math.max(d.wake,Math.min(nowMin(key),d.end-240)-30) : d.wake, rows = [...d.rows,...d.done.filter(i=>i.s!=null).map(i=>({i,s:i.s,e:i.s+i.dur,t:0,done:true}))].filter(r=>od===d.wake||r.e+r.t>od).sort((a,b)=>a.s-b.s);
+  const a = Math.floor(Math.min(od,...rows.map(r=>r.s))/60)*60, z = Math.ceil(Math.max(d.end,...rows.map(r=>r.e+r.t))/60)*60, y = m => (m-a)*px, lane = h('div',{className:'lane'}), box = h('div',{className:'tl',style:`height:${y(z)+12}px`});
   for (let m=a;m<=z;m+=60) box.append(h('div',{className:'hr',style:`top:${y(m)}px`}, h('span',{textContent:fmt(m)})));
-  let group = [], ge = 0; const flush = () => { const n = Math.max(1,...group.map(r=>r.c+1)); for (const r of group){ const w = 100/n, pos = `left:${r.c*w}%;width:${w}%;`, H = Math.max(28,(r.e-r.s)*px), sh = !r.done && r.e-r.s<r.i.dur;
+  let group = [], ge = 0; const flush = () => { const n = Math.max(1,...group.map(r=>r.c+1)); for (const r of group){ const w = 100/n, pos = `left:${r.c*w}%;width:${w}%;`, H = Math.max(26,(r.e-r.s)*px), sh = !r.done && r.e-r.s<r.i.dur;
       if (r.t>0) lane.append(h('div',{className:'prep '+r.i.cat,style:pos+`top:${y(r.s)+H}px;height:${Math.max(4,(r.e+r.t)*px-a*px-y(r.s)-H)}px`,textContent:r.t*px>=22?'spreman oko '+fmt(r.e+r.t):''}));
-      lane.append(h('button',{type:'button',className:'bl '+r.i.cat+(r.i.flex==='no'?' no':'')+(r.done?' dn2':'')+(H<44?' s':''),style:pos+`top:${y(r.s)}px;height:${H}px`,onclick:()=>open('info',{id:r.i.id,key,s:r.s,e:r.e})}, h('b',{textContent:r.i.it.title}), h('small',{textContent:fmt(r.s)+' do '+fmt(r.e)+(sh?', skraćeno':'')+(r.done?', gotovo':'')}))) } group = [] };
+      lane.append(h('button',{type:'button',name:r.i.id,className:'bl '+r.i.cat+(r.i.flex==='no'?' no':'')+(r.done?' dn2':'')+(H<44?' s':''),style:pos+`top:${y(r.s)}px;height:${H}px`,onclick:()=>open('info',{id:r.i.id,key,s:r.s,e:r.e})}, h('b',{textContent:r.i.it.title}), h('small',{textContent:fmt(r.s)+' do '+fmt(r.e)+(sh?', skraćeno':'')+(r.done?', gotovo':'')}))) } group = [] };
   for (const r of rows){ if (group.length && r.s>=ge) flush(); if (!group.length) ge = 0; const used = group.filter(g=>g.e+g.t>r.s).map(g=>g.c); r.c = 0; while (used.includes(r.c)) r.c++; group.push(r); ge = Math.max(ge,r.e+r.t) } flush();
   box.append(lane); if (key===today()){ const n = nowMin(key); if (n>=a&&n<=z) box.append(h('div',{className:'now',style:`top:${y(n)}px`})) }
   return h('div',{}, box, h('p',{className:'mute',style:'margin-top:10px',textContent:'Puna boja je neodgodivo, svijetla se može pomaknuti. Spavanje do '+fmt(d.end)+'.'}));

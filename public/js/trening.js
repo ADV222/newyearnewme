@@ -1,12 +1,23 @@
 /* ---- početna ---- */
 const arrow = () => h('span',{className:'arr'}, svg('arr'));
+/* krug dana: 24 sata, san i obaveze kao lukovi, točka je sada */
+function krug(d, sve, prvi){
+  const s = se('svg',{viewBox:'0 0 212 212','aria-hidden':'true'}), g = se('g',{transform:'rotate(-90 106 106)'}), n = nowMin(today()), C = {cx:106,cy:106,r:92,fill:'none','stroke-width':9}; let k = 0;
+  const luk = (a,len,cls) => { a = ((a%1440)+1440)%1440; for (const [x,l] of a+len>1440?[[a,1440-a],[0,a+len-1440]]:[[a,len]]){ const c = se('circle',{...C,pathLength:1440,class:'luk '+cls,'stroke-dasharray':`${l} 1440`,'stroke-dashoffset':-x}); c.style.animationDelay = .1+k++*.09+'s'; g.append(c) } };
+  g.append(se('circle',{...C,class:'luk0'})); luk(d.end,Math.max(0,1440-(d.end-d.wake)),'san'); for (const r of sve) luk(r.s,Math.max(6,r.e-r.s),r.done||r.e<=n?'pro':r===prvi?'prvi':'');
+  const t = se('g',{transform:`rotate(${(n%1440)/4} 106 106)`}); t.append(se('circle',{cx:106,cy:14,r:5,class:'puls'}),se('circle',{cx:106,cy:14,r:6.5,fill:'#fff'})); s.append(g,t);
+  const sad = sve.find(r=>!r.done&&r.s<=n&&r.e>n), sl = sve.find(r=>!r.done&&r.s>n), c = new Date();
+  return h('div',{className:'krug'}, s, h('div',{}, h('b',{id:'sat24',role:'timer',textContent:fmt(c.getHours()*60+c.getMinutes())}), h('span',{textContent:sad?sad.i.it.title:sl?'slobodno '+mins(sl.s-n):n<d.end?'slobodno do spavanja':''}), sad && h('span',{textContent:'do '+fmt(sad.e)})));
+}
+setInterval(()=>{ const e = $('sat24'), c = new Date(), t = fmt(c.getHours()*60+c.getMinutes()); if (e && e.textContent!==t) e.textContent = t },2000);
 function renderHome(root){
-  const full = root; if (huge()) root = h('div',{className:'col'});
-  const t = today(), d = dayData(t), hr = new Date().getHours(), left = d.rows.filter(r=>r.e>d.start || r.auto), wk = wakeKey(), lock = locked();
+  const t = today(), d = dayData(t), hr = new Date().getHours(), left = d.rows.filter(r=>r.e>d.start || r.auto), wk = wakeKey(), lock = locked(), full = root;
   const g = hr>=4&&hr<11?'Dobro jutro':hr>=11&&hr<18?'Dobar dan':'Dobra večer', free = Math.max(0,d.end-d.start-left.reduce((a,r)=>a+r.e+r.t-Math.max(r.s,d.start),0));
   const inj = kind('injury').filter(i=>!i.healed), clashN = left.filter((r,n)=>n && left[n-1].e+left[n-1].t>r.s).length, bad = window.racun && !window.racun.state.ok && window.racun.state.text;
-  root.append(h('header',{className:'who'}, h('button',{type:'button',className:'ava',ariaLabel:'Račun i postavke',onclick:()=>go('rac')}, (settings.name||'?').trim().charAt(0).toUpperCase()), h('div',{className:'grow'}, h('span',{textContent:g}), h('b',{textContent:settings.name})), h('button',{type:'button',className:'i rnd',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, svg('gear'))),
-    h('div',{}, h('h1',{className:'head',textContent:left.length?`Danas te čeka još ${stvari(left.length)}`:d.done.length?'Sve za danas je obavljeno':'Danas je slobodan dan'}), h('p',{className:'mute',style:'font-size:16px;margin-top:10px',textContent:DAYL[D(t).getDay()]+', '+long(t)+(left.length?`. Slobodno ti ostaje oko ${mins(Math.round(free/15)*15).replace(/ /g,'\u00a0')}.`:'')})));
+  const sve = [...left,...d.done.map(i=>({i,s:i.s??1e4,e:(i.s??1e4)+i.dur,done:true}))].sort((a,b)=>a.s-b.s), lijevo = h('div',{className:'col dl'}), desno = h('div',{className:'col dd'}); root = huge() ? desno : full;
+  const glava = [h('header',{className:'who'}, h('div',{className:'grow'}, h('span',{textContent:g+', '}), h('b',{textContent:settings.name})), h('button',{type:'button',className:'ava',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, (settings.name||'?').trim().charAt(0).toUpperCase())),
+    h('div',{}, h('h1',{className:'head',textContent:left.length?`Još ${stvari(left.length)} danas`:d.done.length?'Sve za danas je gotovo':'Danas je slobodan dan'}), h('p',{className:'mute',style:'font-size:15px;margin-top:6px',textContent:DAYL[D(t).getDay()]+', '+long(t)+(left.length?`. Slobodno oko ${mins(Math.round(free/15)*15).replace(/ /g,'\u00a0')}.`:'')}))];
+  root.append(...glava);
   if (bad) root.append(h('p',{className:'warn',role:'alert',textContent:bad}));
   { const x = installHint(); if (x) root.append(x) }
   const asks = h('div',{className:'asks'});
@@ -14,25 +25,24 @@ function renderHome(root){
   if (undoBox()) asks.append(undoBox());
   { const a = askReady(); if (a) asks.append(a); for (const i of d.all) if (i.cat==='tr'){ const c = !rdy(t,i.id)?.ok && injAsk(i); if (c) asks.append(c) } }
   if (asks.childNodes.length) root.append(asks);
-  const cats = Object.keys(CAT).filter(c=>left.some(r=>r.i.cat===c)); if (!cats.includes(V.hf)) V.hf = 'sve';
-  const show = left.filter(r=>V.hf==='sve'||r.i.cat===V.hf), first = show[0];
-  root.append(h('section',{style:'gap:14px'}, cats.length>1 && seg([['sve','Sve'],...cats.map(c=>[c,CAT[c]])],V.hf,k=>{ V.hf = k; render() }),
-    h('div',{className:'acts'}, ...show.slice(0,7).map(r=>h('button',{type:'button',className:'act '+r.i.cat+(r===first?' hot':''),onclick:()=>open('info',{id:r.i.id,key:t,s:r.s,e:r.e})}, h('span',{className:'sp'}, h('span',{className:'cdot'}, svg(r.i.cat)), arrow()), h('span',{}, h('b',{textContent:r.i.it.title}), h('span',{className:'tm',textContent:fmt(r.s)}), h('small',{textContent:mins(r.e-r.s)})))),
-      !lock && h('button',{type:'button',className:'act add',onclick:()=>openAdd()}, svg('plus'), h('small',{textContent:'Dodaj'}))),
-    show.length>7 && mute('i još '+(show.length-7)), d.out.length>0 && h('p',{className:'warn',textContent:'Ne stane: '+d.out.map(i=>i.it.title).join(', ')}), clashN>0 && h('p',{className:'warn',textContent:'Neke se stvari preklapaju, pogledaj Obaveze.'})));
-  { const n = !L && !lock && d.rows.find(r=>r.i.cat==='tr'); if (n) root.append(h('div',{className:'row'}, btn('Pokreni trening: '+n.i.it.title,()=>startLive({plan:n.i.id,key:t}),'p'))) }
-  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
-  { const x = goalBox(); if (x) root.append(x) }
+  const satovi = krug(d,sve.filter(r=>r.s<1e4),left[0]), ploc = brojke(t); if (huge()) lijevo.append(satovi,ploc); else root.append(satovi);
+  root.append(h('div',{className:'card lista'}, ...(sve.length?sve.slice(0,10).map(r=>h('div',{className:'red '+r.i.cat+(r.done?' done':'')}, check(r.done,r.i.it.title,()=>toggle(r.i)), h('button',{type:'button',className:'redb',onclick:()=>open('info',{id:r.i.id,key:t,...(r.s<1e4?{s:r.s,e:r.e}:{})})}, h('span',{}, h('b',{textContent:r.i.it.title}), h('small',{textContent:mins(r.e-r.s)})), h('span',{className:'num',textContent:r.s<1e4?fmt(r.s):''})))):[h('p',{className:'mute',style:'padding:12px 14px',textContent:'Ništa nije upisano za danas.'})]),
+    !lock && h('button',{type:'button',className:'redd',onclick:()=>openAdd()}, svg('plus'), 'Dodaj')));
+  if (sve.length>10) root.append(mute('i još '+(sve.length-10)));
+  if (d.out.length>0) root.append(h('p',{className:'warn',textContent:'Ne stane: '+d.out.map(i=>i.it.title).join(', ')})); if (clashN>0) root.append(h('p',{className:'warn',textContent:'Neke se stvari preklapaju, pogledaj Obaveze.'}));
+  if (!huge()) root.append(ploc);
+  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',!huge()&&dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
+  { const x = goalBox(); if (x) (huge()?lijevo:root).append(x) }
   if (lock) root.append(h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')));
-  if (full===root) return;
-  /* široki ekran: kalendar, raspored i što slijedi stoje uz početnu */
-  const free_ = f => lock ? toast('Prvo klikni „Pročitao sam“.') : f(), next = [1,2,3,4,5].map(n=>addDays(t,n)).map(k=>[k,agList(k)]).filter(x=>x[1].length).slice(0,3), dl2 = dailies(t);
-  const month = monthBlock(t,k=>free_(()=>{ V.offset = Math.round((D(k)-D(t))/864e5); V.month = k.slice(0,7); go('cl') }));
-  const plan = sec('Raspored', h('div',{className:'panel'}, d.rows.length||d.done.some(i=>i.s!=null) ? timeline(d,t) : mute('Danas je prazan. Dodaj nešto ili uživaj u slobodnom danu.')));
-  const soon = next.length>0 && sec('Uskoro', ...next.map(([k,l])=>h('div',{className:'card',style:'gap:4px'}, h('b',{textContent:dayName(k,k===addDays(t,1)?1:9)+', '+short(k)}), ...l.slice(0,4))));
-  const day = sec('Dnevni zadaci', h('div',{className:'card',style:'gap:4px'}, ...(dl2.length?dl2.map(it=>{ const ok = !!it.done?.[t]; return h('div',{className:'it'+(ok?' done':'')}, h('div',{className:'grow'}, h('b',{textContent:it.title})), check(ok,it.title,()=>save({...it,done:{...(it.done||{}),[t]:!ok}}))) }):[mute('Male navike za kvačicu, bez vremena.')]), !lock && h('div',{}, btn('Dodaj',()=>open('daily')))));
-  const xl = innerWidth>=1700;
-  full.append(h('div',{className:'home3'}, root, h('div',{className:'col'}, month, day, !xl && plan, soon), xl && h('div',{className:'col'}, plan)));
+  if (!huge()) return;
+  const dl2 = dailies(t); if (dl2.length) root.append(sec('Dnevni zadaci', h('div',{className:'card lista'}, ...dl2.map(it=>{ const ok = !!it.done?.[t]; return h('div',{className:'red'+(ok?' done':'')}, check(ok,it.title,()=>save({...it,done:{...(it.done||{}),[t]:!ok}})), h('div',{className:'redb'}, h('span',{}, h('b',{textContent:it.title})))) }))));
+  full.append(h('div',{className:'home2'}, lijevo, desno));
+}
+/* tri brojke na početnoj; dodir vodi na detalje */
+function brojke(t){
+  const mon = addDays(t,-((D(t).getDay()+6)%7)), kc = kind('kcal').filter(x=>x.date===t&&x.type==='in').reduce((a,x)=>a+x.kcal,0), n = need(settings.profile), sl = slept(t), tr = real().filter(l=>l.date>=mon).length, cilj = +settings.goals?.tn || new Set(kind('routine').filter(r=>catOf(r)==='tr').flatMap(r=>r.days.map(x=>r.id+x))).size;
+  const pl = (name,v,p,sub) => h('button',{type:'button',className:'broj',onclick:()=>{ V.sub = sub; V.log = null; go('tr') }}, h('span',{textContent:name}), h('b',{className:'cnt',textContent:v}), h('span',{className:'meter'}, h('i',{style:`width:${Math.max(0,Math.min(100,p*100))}%`})));
+  return h('div',{className:'brojke'}, pl('Kalorije',String(kc),n?kc/n:0,'kcal'), pl('San',sl!=null?mins(sl).replace(' min',''):'–',sl!=null?sl/60/(settings.sleep||8):0,'san'), pl('Treninzi',cilj?tr+' od '+cilj:String(tr),cilj?tr/cilj:0,'dnevnik'));
 }
 /* aplikacija bez adresne trake: dodavanje na početni zaslon */
 let installEv = null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEv = e; if (ready && V.tab==='home' && !$('dlg').open) render() });
@@ -63,10 +73,11 @@ function tiles(){
 const seg = (list,val,fn) => h('div',{className:'seg'}, ...list.map(([k,l])=>{ const b = btn(l,()=>fn(k)); b.setAttribute('aria-pressed',k===val); return b }));
 const logs = () => kind('log').sort((a,b)=>(b.date+b.start)>(a.date+a.start)?1:-1);
 function renderTr(root){
-  root.append(h('h1',{textContent:'Trening'}), seg([['danas','Danas'],['dnevnik','Dnevnik'],['kcal','Kalorije'],['sup','Suplementi'],['san','San'],['ozljede','Ozljede']],V.sub,k=>{ V.sub = k; V.log = null; render() }));
+  const d = V.sub==='danas'; root.append(h('div',{className:'sp glava'}, h('h1',{textContent:'Trening'}), d && h('div',{className:'row nw'}, h('button',{type:'button',className:'okr',onclick:()=>{ OP.okreni(); $('strana').textContent = V.ts==='p'?'Straga':'Sprijeda' }}, svg('rep'), h('span',{id:'strana',textContent:V.ts==='z'?'Sprijeda':'Straga'})), ibtn('osoba','Odaberi model tijela',()=>open('model')))), seg([['danas','Danas'],['dnevnik','Dnevnik'],['kcal','Kalorije'],['sup','Suplementi'],['san','San'],['ozljede','Ozljede']],V.sub,k=>{ V.sub = k; V.log = null; render() }));
   ({danas:trDay,dnevnik:trLog,kcal:trKcal,sup:trSup,san:trSleep,ozljede:trInj})[V.sub](root);
 }
-function trDay(root){
+function trDay(full){
+  const root = h('div',{className:'col'}); full.append(h('div',{className:'trd'}, oporavakBox(), root));
   const t = today(), list = dayItems(t).filter(i=>i.cat==='tr'), rows = dayData(t).rows, plans = kind('routine').filter(i=>catOf(i)==='tr'), mon = addDays(t,-((D(t).getDay()+6)%7)), wk = real().filter(l=>l.date>=mon), ar = askReady();
   if (ar) root.append(ar);
   root.append(sec('Jesi li trenirao?', ...list.flatMap(i=>{ const r = rows.find(r=>r.i.id===i.id), alt = rdy(t,i.id)?.alt, x = alt || exList(i.it);
