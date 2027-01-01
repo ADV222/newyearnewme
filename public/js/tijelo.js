@@ -48,6 +48,8 @@ const MJ = {p:{ra:['L',34],bi:['L',112],pr:['R',34],tb:['R',112],kv:['R',330],li
 /* kad je tijelo ukoso: natpis ide na onu stranu na kojoj je mišić, gore uz glavu i ruke, dolje uz noge */
 const mjesta = (l,W) => { const g = {}; for (const x of l.sort((a,b)=>b[2]-a[2])){ const k = (x[1].X<W/2?'L':'R')+(['kv','lo','li'].includes(x[0])?330:34); (g[k] ||= []).length<2 && g[k].push(x) } return Object.entries(g).flatMap(([k,a])=>a.sort((a,b)=>a[1].Y-b[1].Y).map((x,i)=>[x[0],[k[0],+k.slice(1)+i*(k.endsWith('330')?65:78)]])) };
 let OP = null;
+/* koliko se model približi pojedinoj skupini */
+const ZUM = {pr:2.75,le:2.15,ra:3.1,bi:3.1,tc:3.1,po:2.9,tb:2.4,kv:2.1,lo:2.2,gl:2.8,li:2.5};
 const naTijelu = x => x>innerWidth*.15 && x<innerWidth*.85;
 function oporavakBox(){
   V.ts ||= 'p'; V.td ||= 0;
@@ -67,16 +69,16 @@ function oporavakBox(){
       poz.addEventListener('pointerup',kraj); poz.addEventListener('pointercancel',kraj); poz.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault() } },true) }
     OP.crtaj = (pokret,kasni=.1) => {
       const s = spol(), v = V.ts, op = oporavak(V.td), W = sirina(), q = innerWidth<900?.9:1, f = V.tf, x = f && SIDRA[s+v][glavni(f,v,s)];
-      lin.setAttribute('viewBox',`0 0 ${W} ${innerWidth<900?505:560}`); const vis = innerWidth<900?505:560; m.crtaj({v,vis,kad:f?{k:f,m:1.75,cy:innerWidth<900?172:205}:null,spreman:()=>OP.crtaj(true,.9),jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});
+      lin.setAttribute('viewBox',`0 0 ${W} ${innerWidth<900?505:560}`); const vis = innerWidth<900?505:560; m.crtaj({v,vis,kad:f?{k:f,m:ZUM[f],cy:innerWidth<900?176:210}:null,spreman:()=>OP.crtaj(true,.9),jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});
       poz.classList.toggle('uz',!!f); const kosi = m.kosi?.(), vid = kosi && !f ? m.vidljivo() : {}, dio = f || m.pravi?.() && !m.tocka('pr') && !m.tocka('le') ? [] : kosi ? mjesta(Object.keys(op).map(k=>[k,vid[k],op[k].j]).filter(x=>x[1]),W) : Object.entries(MJ[v]).filter(([k])=>op[k]);
       lin.replaceChildren(...dio.flatMap(([k,[st,top]])=>{ const a = SIDRA[s+v][glavni(k,v,s)], t3 = vid[k] || m.tocka?.(k,st); if (!a && !t3) return []; const X = t3 ? t3.X : W/2+(st==='R'?1:-1)*(a[0]-.5)*MW*q, Y = t3 ? t3.Y : 8+a[1]*MH*q, ux = Math.max(98,34+MUS[k][0].length*7.6), lx = st==='R'?W-ux:ux, ly = top+22; return [se('path',{d:`M${lx} ${ly}L${lx+(st==='R'?-10:10)} ${ly}L${X} ${Y}`}),se('circle',{cx:X,cy:Y,r:3.5})] }));
       nat.replaceChildren(...dio.map(([k,[st,top]])=>h('button',{type:'button',className:'nat '+(st==='R'?'de':'li'),style:`top:${top}px`,onclick:()=>OP.klik(k)}, h('b',{textContent:MUS[k][0]}), h('span',{textContent:'još '+op[k].jos+' h'}))));
       if (pokret && !RM.matches) for (const e of [lin,nat]) e.animate([{opacity:0},{opacity:1}],{duration:420,delay:kasni*1000,fill:'backwards'});
       kart.replaceChildren(f ? OP.list(f,op[f]) : OP.dani(op)); if (pokret && !RM.matches && OP.f0!==f) kart.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:460,easing:'cubic-bezier(.16,.84,.24,1)'}); OP.f0 = f; kart.className = f?'uz':'' };
-    OP.dani = op => { const t = today(), red = (a,b) => b[1].jos-a[1].jos, l = Object.entries(op).sort(red), ime = x => { const n = x.map(([k])=>MUS[k][0].toLowerCase()); return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' i '+n[n.length-1] }, jak = l.filter(x=>x[1].j===1), ikad = real().some(x=>misici(x).length);
+    OP.dani = op => { const t = today(), red = (a,b) => b[1].jos-a[1].jos, l = Object.entries(op).sort(red), ime = x => { const n = x.map(([k])=>MUS[k][0].toLowerCase()); return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' i '+n[n.length-1] }, jak = l.filter(x=>x[1].j===1), glag = x => x.length===1 && !['pr','le','ra','po','li'].includes(x[0][0]) ? 'oporavlja' : 'oporavljaju', ikad = real().some(x=>misici(x).length);
       const b = h('div',{className:'pet',style:`--n:${V.td}`}, h('i'), ...[0,1,2,3,4].map(n=>{ const e = btn(n?DAYS[D(addDays(t,n)).getDay()]:'Danas',()=>{ V.td = n; b.style.setProperty('--n',n); OP.crtaj(true) }); e.setAttribute('aria-pressed',V.td===n); return e }));
       if (OP.b0!=null && OP.b0!==V.td && !RM.matches) b.firstChild.animate([{transform:`translateX(${OP.b0*100}%)`},{transform:`translateX(${V.td*100}%)`}],{duration:450,easing:'cubic-bezier(.3,1.25,.4,1)'}); OP.b0 = V.td;
-      return h('div',{className:'card dani'}, h('p',{role:'status',textContent:jak.length?'Još se oporavljaju '+ime(jak)+'.':l.length?'Još se malo oporavljaju '+ime(l)+'.':ikad||V.td?'Svi su mišići spremni.':'Kad odradiš trening snage, ovdje vidiš koji se mišići još oporavljaju.'}), b) };
+      return h('div',{className:'card dani'}, h('p',{role:'status',textContent:jak.length?'Još se '+glag(jak)+' '+ime(jak)+'.':l.length?'Još se malo '+glag(l)+' '+ime(l)+'.':ikad||V.td?'Svi su mišići spremni.':'Kad odradiš trening snage, ovdje vidiš koji se mišići još oporavljaju.'}), b) };
     OP.list = (k,o) => { const z = o?.log || zadnjiPut(k), ex = z?.exs?.find(e=>(e.m||EXS.find(y=>y.n===e.n)?.m)===k), kad = o && new Date(o.kraj+72*36e5);
       const dan = key => { const r = Math.round((D(key)-D(today()))/864e5); return r===0?'danas':r===-1?'jučer':r===1?'sutra':DAYL[D(key).getDay()].toLowerCase()+', '+short(key) };
       return h('div',{className:'card mis'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('h2',{textContent:MUS[k][0]}), mute(!o?'Spremno za trening':o.j===1?'Još se oporavlja, odmori taj dio':o.j>.5?'Oporavak je prešao pola':'Skoro spremno')), ibtn('x','Zatvori',()=>OP.klik(k))),
@@ -93,4 +95,4 @@ let LT = null;
 function liveModel(){ LT ||= (()=>{ const m = model(), el = h('div',{className:'poz liv','ariaHidden':'true'}, h('div',{className:'poz-u'}, m.el)); return {m,el} })();
   const cur = nextSet(), k = (cur?.e||L.exs[L.exs.length-1])?.m, s = spol(), jak = Object.fromEntries(Object.entries(oporavak()).map(([a,o])=>[a,o.j*.6])), n = {}, g = {};
   for (const e of L.exs) if (e.m){ n[e.m] = (n[e.m]||0)+e.sets.length; g[e.m] = (g[e.m]||0)+e.sets.filter(x=>x.ok).length } for (const a in n) jak[a] = Math.max(g[a]/n[a],g[a]?0:0);
-  const v = k && !glavni(k,'p',s) || ['tc','gl','li'].includes(k) ? 'z' : 'p', x = k && SIDRA[s+v][glavni(k,v,s)]; LT.m.crtaj({v,jak,vis:330,kad:x?{k,m:2.05,cy:160}:{y:.72,m:1.45,cy:160},t:x?poravnaj(x[1],170,1.7):poravnaj(.28,170,1.15)}); return LT.el }
+  const v = k && !glavni(k,'p',s) || ['tc','gl','li'].includes(k) ? 'z' : 'p', x = k && SIDRA[s+v][glavni(k,v,s)]; LT.m.crtaj({v,jak,vis:330,kad:x?{k,m:2.05,cy:160,uzivo:true}:{y:.72,m:1.45,cy:160,uzivo:true},t:x?poravnaj(x[1],170,1.7):poravnaj(.28,170,1.15)}); return LT.el }

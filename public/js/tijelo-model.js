@@ -15,7 +15,7 @@ const M3 = (() => {
   const spremi = s => podaci[s] ||= ucitaj(s).then(x=>podaci[s].d = x,e=>{ delete podaci[s]; throw e });
   const VS = `attribute vec3 p,n;attribute vec3 w;attribute float u;uniform vec4 o,k;uniform vec3 b;uniform vec2 r;uniform float lv[12],fv[12];varying vec3 N,G;varying vec2 F;varying vec4 D;void main(){G=o.xyz+p*o.w;vec3 q=o.xyz+p*o.w-vec3(0.,b.x,.07);vec3 g=vec3(q.x*r.x+q.z*r.y,q.y,q.z*r.x-q.x*r.y);vec3 m=n/127.;N=vec3(m.x*r.x+m.z*r.y,m.y,m.z*r.x-m.x*r.y);int i=int(w.x+.5);float l=0.,f=0.;for(int j=0;j<12;j++)if(j==i){l=lv[j];f=fv[j];}D=vec4(w.x,w.y,w.z/255.,l);F=vec2(u,f);float h=1.-g.z*.28;gl_Position=vec4(g.x*k.x+k.z*h,g.y*k.y+k.w*h,-g.z*.5*h,h);}`;
   /* vlakna se vide tek kad se model približi: nepravilan šum uzduž mišića, bez ravnih pruga */
-  const FS = iv => (iv?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;varying vec3 N,G;varying vec2 F;varying vec4 D;uniform float pik,bl;
+  const FS = iv => (iv?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;varying vec3 N,G;varying vec2 F;varying vec4 D;uniform float pik,bl,za;
 float ra(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float su(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ra(i),ra(i+vec2(1.,0.)),f.x),mix(ra(i+vec2(0.,1.)),ra(i+1.),f.x),f.y);}
 void main(){if(pik>.5){gl_FragColor=vec4(D.x/255.,0.,0.,1.);return;}vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;float ao=clamp(D.z*1.1,0.,1.),L=D.w,te=D.y<2.5?0.:smoothstep(0.,1.,(D.y-3.)/252.);
 float fib=0.;${iv?'if(D.y>2.5&&bl>.01){float y=dot(G,vec3(21.,17.,19.)),w=fwidth(F.x);fib=(su(vec2(F.x*48.,y*.8))-.5)*(1.-smoothstep(.25,.7,w*48.))+(su(vec2(F.x*120.+7.,y*1.5))-.5)*.7*(1.-smoothstep(.25,.7,w*120.));fib*=bl*(1.-te*.6);}':''}
@@ -26,18 +26,18 @@ vec3 am=mix(vec3(.17,.20,.28),vec3(.36,.40,.48),n.y*.5+.5);vec3 li=am+vec3(1.10,
 /* sjena u udubinama: crvena ide u tamnu, ne u crnu */
 float s=mix(.14,1.,pow(ao,1.5))*(1.-.22*pod);vec3 o=b*li*mix(vec3(s),vec3(pow(s,.72),s,s),q);
 o+=vec3(.34,.55,1.)*r*.34*ao*(.5+.5*max(dot(n,normalize(vec3(.1,.5,-1.)))+.6,0.))*(1.-.45*q);
-float sp=max(dot(n,normalize(l1+vec3(0.,0.,1.))),0.);o+=mix(vec3(.9,.95,1.),vec3(1.,.72,.64),q)*(pow(sp,22.)*.13+pow(sp,70.)*.10)*ao*(1.+te*.6)*(1.+fib*1.5);o*=1.+F.y*.10;
+float sp=max(dot(n,normalize(l1+vec3(0.,0.,1.))),0.);o+=mix(vec3(.9,.95,1.),vec3(1.,.72,.64),q)*(pow(sp,22.)*.13+pow(sp,70.)*.10)*ao*(1.+te*.6)*(1.+fib*1.5);o*=mix(1.,mix(.34,1.14,F.y),za);
 o=mix(o/(1.+max(max(o.r,o.g),o.b)*.22)*1.16,(1.-exp(-o*vec3(1.22,1.1,1.1)))*1.06,q);gl_FragColor=vec4(pow(o,vec3(.88)),1.);}`;
   /* jedno platno s jednim tijelom */
   function platno(){
     const cv = h('canvas',{}), gl = cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true}); if (!gl) throw Error('webgl'); let pr, L = {}, d = null, n = 0;
     const iv = !!gl.getExtension('OES_standard_derivatives'), sh = (t,x) => { const s = gl.createShader(t); gl.shaderSource(s,x); gl.compileShader(s); if (!gl.getShaderParameter(s,gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(s)); return s };
-    const slozi = () => { pr = gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS(iv))); gl.linkProgram(pr); gl.useProgram(pr); for (const x of ['o','k','b','r','lv','fv','pik','bl']) L[x] = gl.getUniformLocation(pr,x); gl.enable(gl.DEPTH_TEST) };
+    const slozi = () => { pr = gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS(iv))); gl.linkProgram(pr); gl.useProgram(pr); for (const x of ['o','k','b','r','lv','fv','pik','bl','za']) L[x] = gl.getUniformLocation(pr,x); gl.enable(gl.DEPTH_TEST) };
     const tijelo = x => { d = x; n = x.I.length; gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,x.v,gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,x.I,gl.STATIC_DRAW);
       for (const [a,c,t,o] of [['p',3,gl.UNSIGNED_SHORT,0],['n',3,gl.BYTE,8],['w',3,gl.UNSIGNED_BYTE,12]]){ const i = gl.getAttribLocation(pr,a); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,c,t,false,16,o) } const i = gl.getAttribLocation(pr,'u'); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,1,gl.UNSIGNED_SHORT,true,16,6); gl.uniform4f(L.o,...x.lo,x.m) };
     slozi();
     const crtaj = (s,pik) => { const q = Math.min(2.5,devicePixelRatio||1), w = Math.round(s.W*q), v = Math.round(s.H*q); if (cv.width!==w || cv.height!==v){ cv.width = w; cv.height = v } gl.viewport(0,0,w,v); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.uniform4f(L.k,2*s.m/s.W,2*s.m/s.H,0,1-2*s.cy/s.H); gl.uniform3f(L.b,s.y,0,0); gl.uniform2f(L.r,Math.cos(s.kut),Math.sin(s.kut)); gl.uniform1fv(L.lv,s.lv); gl.uniform1fv(L.fv,s.fv); gl.uniform1f(L.pik,pik?1:0); gl.uniform1f(L.bl,Math.max(0,Math.min(1,(s.m-330)/130))); gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0) };
+      gl.uniform4f(L.k,2*s.m/s.W,2*s.m/s.H,-2*(s.x||0)*s.m/s.W,1-2*s.cy/s.H); gl.uniform3f(L.b,s.y,0,0); gl.uniform2f(L.r,Math.cos(s.kut),Math.sin(s.kut)); gl.uniform1fv(L.lv,s.lv); gl.uniform1fv(L.fv,s.fv); gl.uniform1f(L.pik,pik?1:0); gl.uniform1f(L.za,s.sj?Math.max(...s.fv):0); gl.uniform1f(L.bl,Math.max(0,Math.min(1,(s.m-330)/130))); gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0) };
     /* koji je mišić pod prstom: najbliži u malom krugu oko dodira */
     const pod = (s,x,y) => { crtaj(s,true); const q = cv.width/s.W, R = Math.round(11*q), D_ = 2*R+1, p = new Uint8Array(D_*D_*4); gl.readPixels(Math.round(x*q)-R,cv.height-Math.round(y*q)-R,D_,D_,gl.RGBA,gl.UNSIGNED_BYTE,p); crtaj(s); let naj = 0, u = 1e9; for (let j=0;j<D_;j++) for (let i=0;i<D_;i++){ const c = (j*D_+i)*4, k = p[c], r = (i-R)**2+(j-R)**2; if (p[c+3]===255 && k>0 && k<12 && r<u && r<=R*R){ u = r; naj = k } } return KOD[naj] };
     /* kad je tijelo ukoso: gdje se koji mišić stvarno vidi (sredina vidljivog dijela) */
@@ -52,23 +52,25 @@ o=mix(o/(1.+max(max(o.r,o.g),o.b)*.22)*1.16,(1.-exp(-o*vec3(1.22,1.1,1.1)))*1.06
 /* pokretni model: kut, kamera i boje teku prema cilju. Isti dogovor kao stari model: {el, prst, crtaj}, i još tocka() za natpise */
 function modelPravi(naKlik){
   const el = h('div',{className:'tijm'}), P = Math.PI, NULE = () => new Float32Array(12); let g = null, stari = null, zadnje = null, sex = '', dat = null, kadar = 0, st = 'p', fok = null, prije = 0;
-  const s = {W:390,H:505,kut:0,y:.85,cy:250,m:280,lv:NULE(),fv:NULE()}, cilj = {kut:0,y:.85,cy:250,m:280,lv:NULE(),fv:NULE()}; let ok_ = null, kam = null;
+  const s = {W:390,H:505,kut:0,sj:true,x:0,y:.85,cy:250,m:280,lv:NULE(),fv:NULE()}, cilj = {kut:0,x:0,y:.85,cy:250,m:280,lv:NULE(),fv:NULE()}; let ok_ = null, kam = null;
   const meko = x => x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2, stani = x => 1-Math.pow(1-x,3), strana = k => Math.cos(k)>=0?'p':'z';
   try { g = M3.platno(); el.append(g.cv); g.cv.addEventListener('ponovno',()=>slika()) } catch(e){ padni() }
   function padni(){ if (stari) return; stari = modelSlika(naKlik); el.className = ''; el.replaceChildren(stari.el); if (zadnje) stari.crtaj(zadnje) }
   const slika = () => { if (g?.ima()) g.crtaj(s) };
   const korak = t => { kadar = 0; if (!el.isConnected){ dovrsi(); return } const dt = Math.min(60,t-(prije||t)); prije = t; let zivo = false;
     if (ok_){ const x = Math.min(1,Math.max(0,(t-ok_.t)/ok_.ms)); s.kut = ok_.a+(ok_.b-ok_.a)*ok_.f(x); if (x<1) zivo = true; else { const k = ok_.kraj; ok_ = null; k?.(st) } }
-    if (kam){ const x = Math.min(1,Math.max(0,(t-kam.t)/850)), e = stani(x); for (const k of ['y','cy','m']) s[k] = kam[k]+(cilj[k]-kam[k])*e; if (x<1) zivo = true; else kam = null }
+    if (kam){ const x = Math.min(1,Math.max(0,(t-kam.t)/kam.ms)), e = meko(x); for (const k of ['x','y','cy']) s[k] = kam[k]+(cilj[k]-kam[k])*e; s.m = kam.m*Math.pow(cilj.m/kam.m,e); if (x<1) zivo = true; else kam = null }
     for (const [a,brz] of [['lv',900],['fv',320]]) for (let i=1;i<12;i++){ const r = cilj[a][i]-s[a][i]; if (r){ s[a][i] = Math.abs(r)<=dt/brz ? cilj[a][i] : s[a][i]+Math.sign(r)*dt/brz; zivo = true } }
     slika(); if (zivo || ok_) kreni(); else prije = 0 };
   const kreni = () => { kadar ||= requestAnimationFrame(korak) };
-  const dovrsi = () => { cancelAnimationFrame(kadar); kadar = 0; prije = 0; s.kut = cilj.kut; for (const k of ['y','cy','m']) s[k] = cilj[k]; s.lv.set(cilj.lv); s.fv.set(cilj.fv); const k = ok_?.kraj; ok_ = kam = null; k?.(st) };
+  const dovrsi = () => { cancelAnimationFrame(kadar); kadar = 0; prije = 0; s.kut = cilj.kut; for (const k of ['x','y','cy','m']) s[k] = cilj[k]; s.lv.set(cilj.lv); s.fv.set(cilj.fv); const k = ok_?.kraj; ok_ = kam = null; k?.(st) };
   const okreni = (b,ms,f,kraj) => { cilj.kut = b; if (Math.abs(b-s.kut)<.002 && !kraj) return; ok_ = {a:s.kut,b,ms,f,kraj,t:performance.now()}; kreni() };
   const ulaz = () => { if (!dat || !g) return; g.tijelo(dat); dovrsi(); if (RM.matches){ slika(); return } s.kut = cilj.kut-1.25; okreni(cilj.kut,1300,stani); g.cv.animate([{opacity:0},{opacity:1}],{duration:500,easing:'ease-out'}); slika() };
   const ucitaj = x => { dat = null; M3.spremi(x).then(d=>{ if (sex!==x || stari) return; dat = d; if (zadnje) kamera(zadnje); ulaz(); zadnje?.spreman?.() }).catch(()=>{ if (sex===x) padni() }) };
   const sredina = k => { const l = dat?.sidra[k]; if (!l?.length) return dat?dat.vis/2:.85; const q = l.filter(a=>(st==='p')===(a[5]>0)), n = q.length?q:l; return n.reduce((a,b)=>a+b[1],0)/n.length };
-  const kamera = ({vis,kad}) => { s.W = sirina(); s.H = vis; const V_ = dat?.vis||1.709, puno = (vis-27)/1.709; if (kad){ cilj.m = puno*kad.m; cilj.cy = kad.cy; cilj.y = kad.k ? sredina(kad.k) : V_*kad.y } else { cilj.m = puno; cilj.cy = vis/2-(1.709-V_)*puno*.12; cilj.y = V_/2 } };
+  /* ruke su daleko od sredine, pa kamera ode na jednu ruku; sredina se računa za kut na kojem model stane */
+  const uStranu = (k,kut) => { if (!['ra','bi','tc','po'].includes(k) || !dat) return 0; const c = Math.cos(kut), z = Math.sin(kut); let n = null; for (const a of dat.sidra[k]||[]){ const o = a[5]*c-a[3]*z, x = a[0]*c+(a[2]-.07)*z; if (o>.2 && x<0 && (!n || o>n.o)) n = {o,x} } return n ? n.x*.95 : 0 };
+  const kamera = ({vis,kad}) => { cilj.x = 0; s.sj = !kad?.uzivo; s.W = sirina(); s.H = vis; const V_ = dat?.vis||1.709, puno = (vis-27)/1.709; if (kad){ cilj.m = puno*kad.m; cilj.cy = kad.cy; cilj.y = kad.k ? sredina(kad.k) : V_*kad.y } else { cilj.m = puno; cilj.cy = vis/2-(1.709-V_)*puno*.12; cilj.y = V_/2 } };
   if (naKlik && g) g.cv.addEventListener('click',e=>{ if (!dat || !g.ima()) return; const r = g.cv.getBoundingClientRect(), k = g.pod(s,(e.clientX-r.left)*s.W/r.width,(e.clientY-r.top)*s.H/r.height); if (k) naKlik(k) });
   const prst = {moze:()=>stari ? stari.prst.moze() : !!dat, pocni:()=>{ if (stari) return stari.prst.pocni(); ok_ = null; prst.a = s.kut }, pomak:dx=>{ if (stari) return stari.prst.pomak(dx); s.kut = cilj.kut = prst.a+dx*P/230; st = strana(s.kut); kreni() },
     /* kad ga pustiš, još se malo zavrti; blizu prednje ili stražnje strane sam se poravna, inače ostane kako jest */
@@ -80,12 +82,12 @@ function modelPravi(naKlik){
     crtaj(o){ zadnje = o; if (stari) return stari.crtaj(o); const {v,jak={},fok:f=null} = o, prvi = !sex;
       if (sex!==spol()){ sex = spol(); ucitaj(sex) }
       M3.KOD.forEach((k,i)=>{ cilj.lv[i] = k&&jak[k]||0; cilj.fv[i] = k&&k===f?1:0 });
-      const nagib = f ? (v==='p'?-.3:.3) : 0, blizu = (b,par) => { let n = Math.round(b/P); if ((Math.abs(n)%2?'z':'p')!==par) n += b/P>n?1:-1; return n*P };
+      const nagib = f ? (v==='p'?-.42:.42) : 0, blizu = (b,par) => { let n = Math.round(b/P); if ((Math.abs(n)%2?'z':'p')!==par) n += b/P>n?1:-1; return n*P };
       let b = cilj.kut; if (prvi){ st = v; b = (v==='z'?P:0)+nagib } else if (st!==v){ st = v; b = f ? blizu(cilj.kut,v)+nagib : (()=>{ let n = Math.ceil(cilj.kut/P+.35); if ((Math.abs(n)%2?'z':'p')!==v) n++; return n*P })() } else if (f!==fok && (f||fok)) b = blizu(cilj.kut,v)+nagib; fok = f;
-      const s0 = {y:s.y,cy:s.cy,m:s.m}, H0 = s.H; kamera(o);
+      const s0 = {x:s.x,y:s.y,cy:s.cy,m:s.m}, H0 = s.H; kamera(o); if (f) cilj.x = uStranu(f,b);
       if (prvi || !el.isConnected || RM.matches || !dat){ cilj.kut = b; if (dat){ dovrsi(); slika() } else s.kut = b; if (dat && el.isConnected===false) requestAnimationFrame(slika); return }
-      if (Math.abs(b-cilj.kut)>.001) okreni(b,Math.abs(b-s.kut)>1.6?1150:850,meko);
-      if (['y','cy','m'].some(k=>Math.abs(cilj[k]-(kam?NaN:s0[k]))>.0005) || kam || H0!==s.H) kam = {...s0,t:performance.now()}; kreni() }};
+      if (Math.abs(b-cilj.kut)>.001) okreni(b,Math.abs(b-s.kut)>1.6?1250:1100,meko);
+      if (['x','y','cy','m'].some(k=>Math.abs(cilj[k]-(kam?NaN:s0[k]))>.0005) || kam || H0!==s.H) kam = {...s0,ms:Math.abs(b-s.kut)>1.6?1250:1100,t:performance.now()}; kreni() }};
 }
 /* 'model' je pravi 3D model, 'slika' vraća staru verziju */
 const TIJELO = 'model';
