@@ -240,8 +240,12 @@ main>.hero{grid-column:1/-1}@media(min-width:900px){.opor .poz{height:clamp(440p
 @media(min-width:1700px){.trd{--tv:860px}}@media(min-width:1280px) and (max-height:860px){.sanb{min-height:64px}.sanb span{min-height:40px}.trd>.col{gap:10px}.trd>.col>.dnevnik{min-height:96px!important}}
 @media(min-width:1100px){[data-tab=home] main{padding-bottom:36px}.home2{min-height:calc(100vh - 72px)}}
 /* kalorije, san, suplementi i ozljede u jednom prozoru */
-.sve{display:flex;flex-direction:column;gap:0;padding:4px 20px}.dio{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}.dio:last-child{border:0}.dio h2{font-size:18px}
-@media(min-width:1280px){.trd>.col>.sve{flex:1 1 auto;min-height:0}.dio:is(.kcal,.san){flex:1 0 auto}.dio.sup{flex:1 1 auto;min-height:104px}.dio.ozljede{flex:0 0 auto}.dio>*{flex:none}.dio>.sanb{flex:1 1 auto}}
+.pros{display:flex;flex-direction:column;gap:0;padding:4px 20px}.dio{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}.dio:last-child{border:0}.dio h2{font-size:18px}
+@media(min-width:1280px){.trd>.col>.pros{flex:1 1 auto;min-height:0}.dio:is(.kcal,.san){flex:1 0 auto}.dio.sup{flex:1 1 auto;min-height:104px}.dio.ozljede{flex:0 0 auto}.dio>*{flex:none}.dio>.sanb{flex:1 1 auto}}
 @media(min-width:1280px) and (min-height:700px){.dio>.plol{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#bed7f540 transparent}}
-@media(min-width:1280px) and (max-height:1000px){.dio{gap:8px;padding:13px 0}}@media(min-width:1700px){.sve{padding:6px 24px}.dio{padding:20px 0}}
+@media(min-width:1280px) and (max-height:1000px){.dio{gap:8px;padding:13px 0}}@media(min-width:1700px){.pros{padding:6px 24px}.dio{padding:20px 0}}
 @media(max-width:899px){[data-tab=home] .who+div{margin-bottom:10px}}
+/* vodič i izmišljeni primjeri */
+#vodic{position:fixed;inset:0;z-index:20;outline:0;touch-action:none}.rupa{position:absolute;border-radius:26px;box-shadow:0 0 0 200vmax #03070ed9,0 0 0 2px #8cc4ffcc inset;transition:left .45s var(--e),top .45s var(--e),width .45s var(--e),height .45s var(--e);pointer-events:none}.obl{position:absolute;left:0;top:0;width:min(380px,calc(100vw - 32px));padding:18px 20px 20px;border-radius:26px;background:#1a2b4a;box-shadow:inset 0 1px 0 #ffffff24,0 20px 60px #000a;display:grid;gap:10px;transition:transform .45s var(--e)}.obl h2{font-size:21px}.obl p{font-size:16px;line-height:1.45;color:#d3e0f0}.obl small{color:#a9bfdc;font-size:13.500px}.obl .row{margin-top:4px}.obl .row .p{flex:1}.obl button:not(.p,.lnk){background:#2b416a}.obl .pick{margin-top:4px;gap:8px}.obl .pick button{text-align:center;justify-content:center}.obl .lnk{min-height:32px;padding:0;font-size:14.500px}
+@media(prefers-reduced-motion:reduce){.rupa,.obl{transition:none}}
+.demor{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px 4px 14px;border-radius:16px;background:#8cc4ff1f;font-size:14px;color:#cfe2f8}.demor button{min-height:36px;padding:0 14px;border-radius:12px;font-size:14px;background:#8cc4ff2b}

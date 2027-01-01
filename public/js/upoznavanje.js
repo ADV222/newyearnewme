@@ -2,7 +2,7 @@
 const GOALS = {hobi:['Uspjeh u hobiju','Napredovati u nečemu što voliš'],posao:['Uspjeh u poslu','Više obaviti i manje odgađati'],trening:['Uspjeh u treningu','Trenirati redovito i pratiti napredak']};
 const PLANQ = {hobi:['hn','hm','hobi'],posao:['pn','pm','posao']};
 const spread = n => ({1:[3],2:[2,5],3:[1,3,5],4:[1,2,4,6],5:[1,2,3,4,5],6:[1,2,3,4,5,6],7:[0,1,2,3,4,5,6]}[n]||[3]);
-const isNewbie = () => !settings.name || !settings.onb || V.wizOpen;
+const isNewbie = () => !settings.onb || V.wizOpen;
 function renderHello(root){
   const w = V.wiz ||= {step:0,name:settings.name||'',cm:settings.profile?.cm||'',kg:settings.profile?.kg||'',sex:settings.profile?.sex||'m',goals:[],...(settings.goals||{})}; w.step ??= 0;
   const box = h('div',{id:'wiz',className:'col',style:'max-width:560px;width:100%'}); root.append(box);
@@ -22,11 +22,14 @@ function renderHello(root){
   };
   const draw = () => { const l = steps(); w.step = Math.min(w.step,l.length-1); const [title,sub,els,ok] = Q[l[w.step]](), err = h('p',{className:'warn',role:'alert'}), last = w.step===l.length-1;
     box.replaceChildren(h('div',{style:'display:grid;gap:10px'}, h('div',{className:'meter',style:'height:6px'}, h('i',{style:`width:${(w.step+1)/l.length*100}%`})), mute(`Korak ${w.step+1} od ${l.length}`)), h('div',{}, h('h1',{textContent:title}), sub && h('p',{className:'sumline',style:'margin-top:8px',textContent:sub})),
-      h('form',{style:'gap:20px',noValidate:true,onsubmit:e=>{ e.preventDefault(); const m = ok(); if (m) return void(err.textContent = m); if (!last){ w.step++; draw(); scrollTo(0,0) } else finish() }}, ...els, err, h('div',{className:'row'}, h('button',{className:'p',style:'flex:1;min-height:54px;border-radius:27px',textContent:last?'Gotovo':'Dalje'}), w.step>0 && btn('Natrag',()=>{ w.step--; draw() }), V.wizOpen && settings.onb && btn('Odustani',()=>{ V.wizOpen = false; V.wiz = null; box.remove(); go('home') }))));
+      h('form',{style:'gap:20px',noValidate:true,onsubmit:e=>{ e.preventDefault(); const m = ok(); if (m) return void(err.textContent = m); if (!last){ w.step++; draw(); scrollTo(0,0) } else finish() }}, ...els, err, h('div',{className:'row'}, h('button',{className:'p',style:'flex:1;min-height:54px;border-radius:27px',textContent:last?'Gotovo':'Dalje'}), w.step>0 && btn('Natrag',()=>{ w.step--; draw() }), !settings.onb && btn('Preskoči',preskoci), V.wizOpen && settings.onb && btn('Odustani',()=>{ V.wizOpen = false; V.wiz = null; box.remove(); go('home') }))));
     if (w.step===0 && !settings.onb && window.racun) box.append(sec('Već koristiš Moj dan?', mute('Učitaj kopiju iz druge verzije i preskoči upoznavanje.'), h('div',{}, importBtn()))) };
+  /* preskakanje: sprema se samo ono što je ispravno upisano, ostalo se kasnije upiše pod Račun i postavke */
+  const novi = () => { const prvi = !Object.values(items).some(x=>x.kind!=='routine' || !x.goal); save({...settings,onb:true,read:today()},true); if (prvi) dodajPrimjere(); V.wizOpen = false; V.wiz = null; box.remove(); go('home'); setTimeout(vodic,500) };
+  const preskoci = () => { const c = num(w.cm), k = num(w.kg); save({...settings,name:w.name.trim(),profile:{...(settings.profile||{}),sex:w.sex,...(c>=120&&c<=230?{cm:c}:{}),...(k>=35&&k<=300?{kg:k}:{})}},true); novi() };
   const finish = () => { const {step,name,cm,kg,sex,addhobi,addposao,...g} = w;
     for (const k of Object.keys(PLANQ)) if (w['add'+k] && w.goals.includes(k)){ const [n,m] = PLANQ[k], dur = parseInt(w[m]); save({id:newId(),kind:'routine',cat:k==='hobi'?'ed':'ob',goal:k,title:(k==='hobi'?w.ht:w.pt).trim(),days:spread(+w[n]),dur,min:Math.min(dur,15),flex:'yes',prio:2,time:''},true) }
-    V.wizOpen = false; V.wiz = null; save({...settings,name:name.trim(),profile:{...(settings.profile||{}),cm:num(cm),kg:num(kg),sex},goals:g,onb:true},true); box.remove(); go('home') };
+    const bio = settings.onb; save({...settings,name:name.trim(),profile:{...(settings.profile||{}),cm:num(cm),kg:num(kg),sex},goals:g,...(bio?{onb:true}:{})},true); if (!bio) return novi(); V.wizOpen = false; V.wiz = null; box.remove(); go('home') };
   draw();
 }
 const goalLines = () => { const g = settings.goals; if (!g) return []; const t = today(), mon = addDays(t,-((D(t).getDay()+6)%7)), cnt = k => kind('routine').filter(r=>r.goal===k).reduce((a,r)=>a+Object.entries(r.done||{}).filter(([d,v])=>v&&d>=mon&&d<=t).length,0);

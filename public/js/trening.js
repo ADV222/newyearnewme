@@ -16,9 +16,10 @@ function renderHome(root){
   const g = hr>=4&&hr<11?'Dobro jutro':hr>=11&&hr<18?'Dobar dan':'Dobra večer', free = Math.max(0,d.end-d.start-left.reduce((a,r)=>a+r.e+r.t-Math.max(r.s,d.start),0));
   const inj = kind('injury').filter(i=>!i.healed), clashN = left.filter((r,n)=>n && left[n-1].e+left[n-1].t>r.s).length, bad = window.racun && !window.racun.state.ok && window.racun.state.text;
   const sve = [...left,...d.done.map(i=>({i,s:i.s??1e4,e:(i.s??1e4)+i.dur,done:true}))].sort((a,b)=>a.s-b.s), lijevo = h('div',{className:'col dl'}), desno = h('div',{className:'col dd'}); root = huge() ? desno : full;
-  const glava = [h('header',{className:'who'}, h('div',{className:'grow'}, h('span',{textContent:g+', '}), h('b',{textContent:settings.name})), !wide() && !lock && ibtn('plus','Dodaj',()=>openAdd()), h('button',{type:'button',className:'ava',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, (settings.name||'?').trim().charAt(0).toUpperCase())),
+  const glava = [h('header',{className:'who'}, h('div',{className:'grow'}, h('span',{textContent:settings.name?g+', ':g}), h('b',{textContent:settings.name||''})), !wide() && !lock && ibtn('plus','Dodaj',()=>openAdd()), h('button',{type:'button',className:'ava',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, (settings.name||'').trim().charAt(0).toUpperCase() || svg('osoba'))),
     h('div',{}, h('h1',{className:'head',textContent:left.length?`Još ${stvari(left.length)} danas`:d.done.length?'Sve za danas je gotovo':'Danas je slobodan dan'}), h('p',{className:'mute',style:'font-size:15px;margin-top:6px',textContent:DAYL[D(t).getDay()]+', '+long(t)+(left.length?`. Slobodno oko ${mins(Math.round(free/15)*15).replace(/ /g,'\u00a0')}.`:'')}))];
   root.append(...glava);
+  { const x = primjerTraka(); if (x && !V.vodic) root.append(x) }
   if (bad) root.append(h('p',{className:'warn',role:'alert',textContent:bad}));
   if (wide()){ const x = installHint(); if (x) root.append(x) }
   const asks = h('div',{className:'asks'});
@@ -68,8 +69,9 @@ function installHint(){
 /* račun i postavke, otvara se s vrha početne */
 function renderRac(root){
   const c = iso(new Date());
-  root.append(h('div',{className:'row nw'}, ibtn('l','Natrag',()=>go('home')), h('h1',{textContent:'Račun'})), h('div',{className:'card'}, h('div',{className:'row nw'}, h('span',{className:'ava',textContent:(settings.name||'?').trim().charAt(0).toUpperCase()}), h('div',{className:'grow'}, h('h2',{textContent:settings.name}), mute([settings.profile?.cm&&kgT(settings.profile.cm)+' cm',settings.profile?.kg&&kgT(settings.profile.kg)+' kg'].filter(Boolean).join(' · ')))), h('div',{className:'row'}, btn('Moji podaci i ciljevi',()=>{ V.wizOpen = true; V.wiz = null; go('home') }), settings.wakes[c] && btn('Ispravi buđenje ('+settings.wakes[c]+')',()=>open('wake',c)))));
+  root.append(h('div',{className:'row nw'}, ibtn('l','Natrag',()=>go('home')), h('h1',{textContent:'Račun i postavke'})), h('div',{className:'card'}, h('div',{className:'row nw'}, h('span',{className:'ava'}, (settings.name||'').trim().charAt(0).toUpperCase() || svg('osoba')), h('div',{className:'grow'}, h('h2',{textContent:settings.name||'Bez imena'}), mute([settings.profile?.cm&&kgT(settings.profile.cm)+' cm',settings.profile?.kg&&kgT(settings.profile.kg)+' kg'].filter(Boolean).join(' · ')))), h('div',{className:'row'}, btn('Moji podaci i ciljevi',()=>{ V.wizOpen = true; V.wiz = null; go('home') }), settings.wakes[c] && btn('Ispravi buđenje ('+settings.wakes[c]+')',()=>open('wake',c)))));
   if (!wide()){ const g = goalBox(), x = installHint(); if (g) root.append(g); if (x) root.append(x) }
+  root.append(vodicBox());
   if (window.racun) root.append(accountBox());
   root.append(h('p',{className:'mute izvor'}, '3D model tijela je prilagođen: ', h('a',{href:'https://github.com/cadenburleson/fitnit-anatomy',target:'_blank',rel:'noopener',textContent:'Fitnit Anatomy'}), ' by Caden Burleson i BodyParts3D, © The Database Center for Life Science, oboje pod licencom ', h('a',{href:'https://creativecommons.org/licenses/by/4.0/',target:'_blank',rel:'noopener',textContent:'CC BY 4.0'}), '.'));
 }
@@ -127,7 +129,7 @@ function trDesno(){ const t = today();
   const lg = kind('suplog').filter(x=>x.date===t), sl = kind('sup');
   const sup = dio('dio','Suplementi','sup',['Dodaj suplement',()=>open('sup')], h('div',{className:'plol'}, ...(sl.length?sl.map(s=>{ const m = lg.filter(x=>x.sup===s.id).map(x=>x.time).sort(); return h('div',{className:'it'}, h('div',{className:'grow'}, h('b',{textContent:s.title}), h('div',{className:'mute',textContent:m.length?'popio u '+m.join(', '):s.note||'danas još ne'})), btn('Popio sam',()=>tookSup(s),m.length?'':'p')) }):[mute('Dodaj što uzimaš, pa ćeš jednim dodirom bilježiti kad si popio.')])));
   const oz = kind('injury').filter(i=>!i.healed), ozl = dio('dio','Ozljede','ozljede',['Prijavi ozljedu',()=>open('injury')], oz.length ? h('div',{className:'plol'}, ...oz.slice(0,2).map(i=>h('div',{className:'it tap',onclick:()=>open('injury',i)}, h('div',{className:'grow'}, h('b',{textContent:i.title}), h('div',{className:'mute',textContent:'od '+short(i.since)})), h('span',{className:'num',textContent:'bol '+i.pain+'/10'})))) : mute('Nema prijavljenih ozljeda.'));
-  return h('div',{className:'col tr1'}, h('div',{className:'card sve'}, kal, san, sup, ozl)) }
+  return h('div',{className:'col tr1'}, h('div',{className:'card pros'}, kal, san, sup, ozl)) }
 const daysTxt = d => d.length===7?'svaki dan':d.length?[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DAYS[x]).join(', '):'nije u rasporedu';
 /* ovaj tjedan: stupci po danima i zbroj */
 function tjedan(){ const t = today(), mon = addDays(t,-((D(t).getDay()+6)%7)), wk = real().filter(l=>l.date>=mon);

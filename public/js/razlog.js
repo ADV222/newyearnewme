@@ -2,10 +2,10 @@
    Prvi put kad se sljedeći dan otvori početna, za svaku neodrađenu stvar pita zašto i želiš li je nadoknaditi. Odgovor ostaje kao evidencija (kind 'razlog'). */
 const RAZL = ['Nisam stigao','Umor','Zaboravio sam','Nešto je uletjelo','Bolest ili ozljeda','Nije mi se dalo'];
 const razlozi = () => kind('razlog').sort((a,b)=>a.date<b.date?1:-1);
-const neodradeno = () => { const k = addDays(today(),-1); return dayItems(k).filter(i=>!i.done && !items['raz-'+k+'-'+i.id]).sort((a,b)=>(a.s??1e4)-(b.s??1e4)) };
+const neodradeno = () => { const k = addDays(today(),-1); return dayItems(k).filter(i=>!i.done && !i.it.demo && !items['raz-'+k+'-'+i.id]).sort((a,b)=>(a.s??1e4)-(b.s??1e4)) };
 let pitT = 0;
 function pitajJucer(n=0){ clearTimeout(pitT); pitT = setTimeout(()=>{
-  if (!ready || V.tab!=='home' || isNewbie() || L || $('dlg').open || V.pitano===today()) return;
+  if (!ready || V.tab!=='home' || isNewbie() || V.vodic || L || $('dlg').open || V.pitano===today()) return;
   /* pričekaj podatke s drugih uređaja, da ne pita za nešto što je tamo već označeno */
   const s = window.racun?.state; if (s && s.ok && !/^Sve je/.test(s.text||'') && n<6) return pitajJucer(n+1);
   const l = neodradeno(); if (!l.length) return; V.pitano = today(); open('zasto',{id:l[0].id,key:l[0].key});
@@ -14,7 +14,7 @@ function zastoForm({id,key}){
   const l = neodradeno(), i = l.find(x=>x.id===id); if (!i) return $('dlg').close();
   const t = today(), it = i.it, rut = it.kind==='routine', ima = d => rut && (()=>{ const o = ov(d)[id]; return it.days.includes(D(d).getDay()) && !o?.skip || o?.add && !o.skip })();
   const dalje = () => { V.pitano = null; pitajJucer() };
-  form(`Bok ${settings.name}!`,[
+  form(settings.name?`Bok ${settings.name}!`:'Bok!',[
     {name:'q',type:'node',make:()=>({el:h('p',{textContent:`Jučer nisi odradio „${it.title}“. Možeš li za evidenciju napisati zašto i želiš li to nadoknaditi?`}),get:()=>''})},
     {name:'why',type:'node',value:'',make:(v,touch)=>{ const e = h('textarea',{id:'f-why',className:'rast',rows:1,maxLength:500,value:v||'',oninput:()=>rasti(e)}), p = h('div',{className:'seg'}), draw = () => p.replaceChildren(...RAZL.map(x=>pill(x,e.value.trim()===x,()=>{ e.value = x; rasti(e); draw(); touch() }))); e.addEventListener('input',draw); draw(); return {el:h('div',{style:'display:grid;gap:10px'}, h('label',{},'Zašto',e), p),get:()=>e.value.trim()} }},
     {name:'a',label:'Želiš li to nadoknaditi?',options:[['danas','Da, danas'],['dan','Da, drugi dan'],['ne','Ne']],value:ima(t)?'ne':'danas'},

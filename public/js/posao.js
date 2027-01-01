@@ -99,7 +99,7 @@ function goalCard(g){ const x = goalProg(g), over = !g.doneOn && g.due && g.due<
 
 /* primjer: sve što doda nosi oznaku demo, pa se briše jednim klikom, bez diranja pravih podataka */
 const demoItems = () => Object.values(items).filter(x=>x.demo);
-function addDemo(){
+function posaoPrimjer(){
   const t = today(), d = n => addDays(t,n), id = () => newId(), P1 = id(), P2 = id(), G1 = id(), G2 = id(), T1 = id(), T2 = id(), T3 = id(), all = [];
   const task = (i,title,o) => all.push({id:i||id(),kind:'task',cat:'ps',title,project:'',goal:'',prio:2,dur:60,min:30,flex:'yes',st:'todo',subs:[],date:'',time:'',due:'',note:'',rep:'',...o}), subs = (...s) => s.map(x=>({t:x.replace(/^\+/,''),ok:x[0]==='+'}));
   all.push({id:P1,kind:'wproj',title:'Web stranica za kafić',client:'Kafić Lavanda',color:COLORS[5],st:'on',due:d(18),note:'Dogovoreno: početna, cjenik i kontakt.\nKlijent šalje slike.'},{id:P2,kind:'wproj',title:'Moje reklame',client:'',color:COLORS[3],st:'on',due:'',note:'Dvije objave tjedno.'},
@@ -109,12 +109,13 @@ function addDemo(){
   task('','Složiti cjenik',{project:P1,goal:G2,start:d(3),due:d(8),dur:90}); task('','Dobiti slike od klijenta',{project:P1,goal:G2,st:'wait',start:d(-1),due:d(3),dur:15});
   task(T3,'Dogovoriti sadržaj stranice',{project:P1,goal:G2,st:'todo',doneOn:t}); task('','Objava na Instagramu',{project:P2,due:d(1),dur:45,rep:'week'}); task('','Istražiti novi alat za fakture',{prio:3});
   all.push({id:id(),kind:'wtime',task:T3,title:'Dogovoriti sadržaj stranice',project:P1,date:t,min:50},{id:id(),kind:'wtime',task:T1,title:'Složiti početnu stranicu',project:P1,date:t,min:75});
-  for (const x of all) save({...x,demo:true},true); V.wv = 'pregled'; V.wt = null; V.wp = null; render(); scrollTo(0,0); toast('Primjer je dodan. Slobodno klikaj po njemu.');
+  return all;
 }
+function addDemo(){ for (const x of posaoPrimjer()) save({...x,demo:true},true); V.wv = 'pregled'; V.wt = null; V.wp = null; render(); scrollTo(0,0); toast('Primjer je dodan. Slobodno klikaj po njemu.') }
 function delDemo(){
   const ids = new Set(demoItems().map(x=>x.id)); if (ids.has(items.wrun?.task)) remove('wrun',true); if (items.undo?.before?.some(b=>ids.has(b.id))) remove('undo',true);
   for (const x of Object.values(items)) if (!x.demo && (ids.has(x.project)||ids.has(x.goal)||ids.has(x.task))) save({...x,project:ids.has(x.project)?'':x.project||'',...(x.goal!==undefined?{goal:ids.has(x.goal)?'':x.goal}:{}),...(x.task!==undefined?{task:ids.has(x.task)?'':x.task}:{})},true);
-  for (const i of ids) remove(i,true); V.wt = null; V.wp = null; render(); toast('Primjer je obrisan. Tvoji podaci su ostali.');
+  makniSan(); for (const i of ids) remove(i,true); V.wt = null; V.wp = null; V.log = null; V.topic = null; V.lesson = null; render(); toast('Primjeri su obrisani. Tvoji podaci su ostali.');
 }
 const demoBox = () => demoItems().length>0 && h('div',{className:'box'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{textContent:'Gledaš izmišljeni primjer'}), mute('Klikaj, mijenjaj i isprobaj sve. Brisanje primjera ne dira tvoje podatke.')), btn('Obriši primjer',arm(delDemo))));
 
