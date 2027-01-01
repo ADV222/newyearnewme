@@ -12,11 +12,22 @@ function model(naKlik){
     const boja = se('svg',{viewBox:'0 0 361.16 541.87',class:'tij-b','aria-hidden':'true'}), klik = se('svg',{viewBox:'0 0 361.16 541.87','aria-hidden':'true'}), m = [];
     OBRISI[s+v].forEach(([g,d],n)=>{ const a = se('path',{d,fill:'#ff1e14'}), b = se('path',{d,fill:'#ff2a1e'}); a.style.transitionDelay = (n%6)*.05+'s'; if (TG[g] && naKlik) b.addEventListener('click',()=>naKlik(TG[g])); boja.append(a); klik.append(b); m.push([TG[g],a,b]) });
     const e = h('div',{className:'tij-l'}, h('img',{src:`/tijelo/${s}-${v}.webp`,alt:'',draggable:false}), boja, klik); strane[v] = {e,m}; return e })) };
-  return {el, crtaj({v,jak={},fok=null,t}){
-    if (sex!==spol()) slozi(spol());
-    for (const k in strane){ strane[k].e.classList.toggle('na',k===v); for (const [m,a,b] of strane[k].m){ const j = jak[m]||0; a.style.fillOpacity = j; b.style.fillOpacity = j*.2; b.classList.toggle('fok',!!m && m===fok) } }
-    if (v0 && v0!==v && !RM.matches) tijelo.animate([{transform:'scaleX(1)',filter:'brightness(1)'},{transform:'scaleX(.4)',filter:'brightness(.5)',offset:.46},{transform:'scaleX(1)',filter:'brightness(1)'}],{duration:780,easing:'cubic-bezier(.45,.05,.35,1)'});
-    v0 = v; el.style.transform = t }};
+  /* okretanje: 3D tijelo zamijeni sliku dok se vrti, a na kraju se slika vrati */
+  let kut = 0, jak0 = {}, kadar = 0, vrti = false, red = 0;
+  const kljuc = () => sex+JSON.stringify(jak0), oboji = () => { if (model.k!==kljuc()){ T3.boje(sex,jak0); model.k = kljuc() } }, pripremi = () => { clearTimeout(red); red = setTimeout(()=>{ if (!el.isConnected || vrti) return; T3.spremi(sex); T3.moze(sex) ? oboji() : red = setTimeout(pripremi,500) },450) };
+  const moze = () => sex && !RM.matches && T3.moze(sex) && (!model.tko || model.tko===el);
+  const pokaziSve = v => { v0 = v; for (const k in strane) strane[k].e.classList.toggle('na',k===v) };
+  const pocni = () => { cancelAnimationFrame(kadar); if (!vrti){ vrti = true; model.tko = el; oboji(); T3.crtaj(sex,kut); model.g?.cancel(); el.append(T3.platno()); tijelo.classList.add('bez'); tijelo.style.visibility = 'hidden' } };
+  const gotovo = v => { kut = v==='z'?Math.PI:0; T3.crtaj(sex,kut); pokaziSve(v); tijelo.style.visibility = ''; vrti = false; model.tko = null; const c = T3.platno(); requestAnimationFrame(()=>{ if (vrti || model.tko) return; const g = model.g = c.animate([{opacity:1},{opacity:0}],{duration:110,fill:'forwards'}); g.onfinish = () => { if (!vrti){ tijelo.classList.remove('bez'); if (!model.tko && c.parentNode===el) c.remove() } g.cancel() } }) };
+  const do_ = (cilj,ms,lako,kraj) => { const a = kut, t0 = performance.now(), v = Math.abs(Math.round(cilj/Math.PI))%2?'z':'p'; pokaziSve(v); const f = () => { if (!T3.moze(sex)){ vrti = false; model.tko = null; tijelo.style.visibility = ''; kut = v==='z'?Math.PI:0; return kraj?.(v) } const x = Math.min(1,(performance.now()-t0)/ms); kut = a+(cilj-a)*lako(x); T3.crtaj(sex,kut); if (x<1) kadar = requestAnimationFrame(f); else { gotovo(v); kraj?.(v) } }; f() };
+  const meko = x => x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2, stani = x => 1-Math.pow(1-x,3);
+  const prst = {moze, pocni:()=>{ pocni(); prst.a = kut }, pomak:dx=>{ if (!T3.moze(sex)) return; kut = prst.a+dx*Math.PI/230; T3.crtaj(sex,kut) }, pusti:(brzina,kraj)=>{ const c = Math.round((kut+brzina*150*Math.PI/230)/Math.PI)*Math.PI; do_(c,Math.max(260,Math.min(800,Math.abs(c-kut)*330)),stani,kraj) }};
+  return {el, prst, crtaj({v,jak={},fok=null,t}){
+    if (sex!==spol()){ slozi(spol()); v0 = ''; kut = v==='z'?Math.PI:0 } jak0 = jak;
+    for (const k in strane) for (const [m,a,b] of strane[k].m){ const j = jak[m]||0; a.style.fillOpacity = j; b.style.fillOpacity = j*.2; b.classList.toggle('fok',!!m && m===fok) }
+    if (v0 && v0!==v && el.isConnected && moze()){ pocni(); let c = Math.ceil(kut/Math.PI+.35); if ((Math.abs(c)%2?'z':'p')!==v) c++; do_(c*Math.PI,1050,meko) }
+    else { const novo = v0 && v0!==v; if (!vrti){ pokaziSve(v); kut = v==='z'?Math.PI:0 } if (novo && !vrti && !RM.matches) tijelo.animate([{transform:'scaleX(1)',filter:'brightness(1)'},{transform:'scaleX(.4)',filter:'brightness(.5)',offset:.46},{transform:'scaleX(1)',filter:'brightness(1)'}],{duration:780,easing:'cubic-bezier(.45,.05,.35,1)'}) }
+    el.style.transform = t; pripremi() }};
 }
 const MW = 357, MH = 535;
 const sirina = () => Math.min(390,innerWidth);
@@ -41,7 +52,16 @@ function oporavakBox(){
     const poz = h('div',{className:'poz'}), lin = se('svg',{class:'poz-l','aria-hidden':'true'}), nat = h('div'), kart = h('div'), m = model(k=>OP.klik(k));
     poz.append(h('div',{className:'poz-u'}, m.el, lin, nat)); OP = {el:h('div',{className:'opor'},poz,kart),poz,lin,nat,kart,m};
     OP.klik = k => { V.tf = V.tf===k ? null : k; if (V.tf && !glavni(k,V.ts,spol())) V.ts = V.ts==='p'?'z':'p'; OP.crtaj(true) };
-    OP.okreni = () => { V.tf = null; V.ts = V.ts==='p'?'z':'p'; OP.crtaj(true,.5) };
+    OP.natpis = () => { const e = $('strana'); if (e) e.textContent = V.ts==='p'?'Straga':'Sprijeda' };
+    OP.okreni = () => { V.tf = null; V.ts = V.ts==='p'?'z':'p'; OP.crtaj(true,.8); OP.natpis() };
+    /* tijelo se vrti i prstom ili mišem, a kad ga pustiš, stane na bližu stranu */
+    { let s = null, gutaj = false; const sakrij = x => { lin.style.opacity = nat.style.opacity = x?0:'' };
+      poz.addEventListener('pointerdown',e=>{ gutaj = false; if (e.isPrimary && !e.button) s = {id:e.pointerId,x:e.clientX,y:e.clientY,on:false,z:[]} });
+      poz.addEventListener('pointermove',e=>{ if (!s || e.pointerId!==s.id) return; const dx = e.clientX-s.x; if (!s.on){ if (Math.abs(dx)<8 || Math.abs(dx)<Math.abs(e.clientY-s.y)) return; s.on = true; s.x = e.clientX; s.tri = m.prst.moze(); try { poz.setPointerCapture(s.id) } catch(x){} if (V.tf){ V.tf = null; OP.crtaj(true) } sakrij(true); if (s.tri) m.prst.pocni(); return }
+        s.z.push([performance.now(),e.clientX]); if (s.z.length>6) s.z.shift(); if (s.tri) m.prst.pomak(e.clientX-s.x) });
+      const kraj = e => { if (!s || e.pointerId!==s.id) return; const q = s; s = null; if (!q.on) return; gutaj = true; setTimeout(()=>{ gutaj = false },60); sakrij(false); const a = q.z[0], b = q.z[q.z.length-1], v = a && b && b[0]>a[0] && performance.now()-b[0]<80 ? (b[1]-a[1])/(b[0]-a[0]) : 0;
+        if (q.tri){ sakrij(true); m.prst.pusti(Math.max(-2.5,Math.min(2.5,v)),x=>{ sakrij(false); V.ts = x; OP.crtaj(true); OP.natpis() }) } else if (Math.abs(e.clientX-q.x)>50) OP.okreni() };
+      poz.addEventListener('pointerup',kraj); poz.addEventListener('pointercancel',kraj); poz.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault() } },true) }
     OP.crtaj = (pokret,kasni=.1) => {
       const s = spol(), v = V.ts, op = oporavak(V.td), W = sirina(), q = innerWidth<900?.9:1, f = V.tf, x = f && SIDRA[s+v][glavni(f,v,s)];
       lin.setAttribute('viewBox',`0 0 ${W} ${innerWidth<900?505:560}`); m.crtaj({v,jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});

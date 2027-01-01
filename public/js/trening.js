@@ -79,15 +79,19 @@ function tiles(){
   const t = today(), d0 = dayData(t), d = {rows:d0.rows.filter(r=>r.e>d0.start||r.auto)}, n = c => d.rows.filter(r=>r.i.cat===c).length;
   const tile = (c,name,s,fn) => h('button',{type:'button',className:c,disabled:!fn,onclick:fn}, h('span',{className:'sp'}, h('span',{className:'cdot'}, svg(c)), fn && arrow()), h('span',{}, h('b',{textContent:name}), h('small',{textContent:s})));
   return h('div',{className:'tiles'},
-    tile('tr','Trening',n('tr')?'Danas te čeka '+d.rows.find(r=>r.i.cat==='tr').i.it.title:'Dnevnik, kalorije, san',()=>go('tr')), tile('ed','Edukacija',n('ed')?'Danas planirano: '+n('ed'):'Teme, tekst i videa',()=>go('ed')),
-    tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')), tile('cl','Kalendar','Mjesec i što je koji dan',()=>{ V.offset = 0; V.month = null; go('cl') }), tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }), tile('dn','Dnevnik','Dolazi kasnije'));
+    tile('cl','Kalendar','Mjesec i što je koji dan',()=>{ V.offset = 0; V.month = null; go('cl') }),
+    tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')),
+    tile('tr','Trening',n('tr')?'Danas te čeka '+d.rows.find(r=>r.i.cat==='tr').i.it.title:'Dnevnik, kalorije, san',()=>go('tr')),
+    tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }),
+    tile('ed','Edukacija',n('ed')?'Danas planirano: '+n('ed'):'Teme, tekst i videa',()=>go('ed')),
+    tile('dn','Dnevnik','Dolazi kasnije'));
 }
 
 /* ---- trening ---- */
 const seg = (list,val,fn) => h('div',{className:'seg'}, ...list.map(([k,l])=>{ const b = btn(l,()=>fn(k)); b.setAttribute('aria-pressed',k===val); return b }));
 const logs = () => kind('log').sort((a,b)=>(b.date+b.start)>(a.date+a.start)?1:-1);
 function renderTr(root){
-  const d = V.sub==='danas'; root.append(h('div',{className:'sp glava'}, h('h1',{textContent:'Trening'}), d && h('div',{className:'row nw'}, h('button',{type:'button',className:'okr',onclick:()=>{ OP.okreni(); $('strana').textContent = V.ts==='p'?'Straga':'Sprijeda' }}, svg('rep'), h('span',{id:'strana',textContent:V.ts==='z'?'Sprijeda':'Straga'})), ibtn('osoba','Odaberi model tijela',()=>open('model')))), seg([['danas','Danas'],['dnevnik','Dnevnik'],['kcal','Kalorije'],['sup','Suplementi'],['san','San'],['ozljede','Ozljede']],V.sub,k=>{ V.sub = k; V.log = null; render() }));
+  const d = V.sub==='danas'; root.append(h('div',{className:'sp glava'}, h('h1',{textContent:'Trening'}), d && h('div',{className:'row nw'}, h('button',{type:'button',className:'okr',onclick:()=>OP.okreni()}, svg('rep'), h('span',{id:'strana',textContent:V.ts==='z'?'Sprijeda':'Straga'})), ibtn('osoba','Odaberi model tijela',()=>open('model')))), seg([['danas','Danas'],['dnevnik','Dnevnik'],['kcal','Kalorije'],['sup','Suplementi'],['san','San'],['ozljede','Ozljede']],V.sub,k=>{ V.sub = k; V.log = null; render() }));
   ({danas:trDay,dnevnik:trLog,kcal:trKcal,sup:trSup,san:trSleep,ozljede:trInj})[V.sub](root);
 }
 function trDay(full){

@@ -8,7 +8,7 @@ const dismiss = () => { if (isAdd(cur) && drafts[dkey(cur)]) lastAdd = cur; $('d
 { const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target===$('dlg') && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) }; let down = false; $('dlg').addEventListener('pointerdown',e=>{ down = out(e) }); $('dlg').addEventListener('click',e=>{ if (down && out(e)) dismiss(); down = false }); $('dlg').addEventListener('pointerup',e=>{ if (down && out(e)) setTimeout(()=>{ if (down && $('dlg').open){ down = false; dismiss() } },350) }); $('dlg').addEventListener('cancel',e=>{ e.preventDefault(); dismiss() }) }
 function go(t){ if (t==='ed' && V.tab!=='ed') V.lesson = null; V.tab = t; $('app').replaceChildren(); if ($('dlg').open) $('dlg').close(); render(); scrollTo(0,0) }
 /* izbornik ostaje isti element, pa se odabir prelijeva s jednog gumba na drugi */
-const RED = [['home','Početna'],['ob','Obaveze'],['tr','Trening'],['cl','Kalendar'],['ed','Edukacija'],['ps','Posao']];
+const RED = [['home','Početna'],['cl','Kalendar'],['ob','Obaveze'],['tr','Trening'],['ps','Posao'],['ed','Edukacija']];
 function odaberi(k){ if (locked() && k!=='home' && V.tab!=='deal') return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr'){ V.log = null; V.tf = null } if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }
 function izbornik(lock){
   const n = $('nav'); if (!n.childNodes.length) n.append(...RED.map(([k,t])=>h('button',{type:'button',name:k,onclick:()=>odaberi(k)}, svg(k), h('span',{textContent:t}))));
@@ -24,7 +24,7 @@ function izbornik(lock){
   n.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault(); gutaj = false } },true); }
 /* povlačenje same stranice lijevo ili desno vodi na susjednu kategoriju */
 { const a = $('app'); let s = null;
-  const smije = e => innerWidth<900 && e.touches.length===1 && !$('dlg').open && RED.some(x=>x[0]===V.tab) && !locked() && !$('nav').hidden && !(V.tab==='ps'&&V.wt || V.tab==='tr'&&V.log || V.tab==='ed'&&(V.topic||V.lesson)) && !e.target.closest('.seg,.vrp,.tabs2,.board,.gantt,input,textarea,select,video,.srt') && e.touches[0].clientX>22 && e.touches[0].clientX<innerWidth-22;
+  const smije = e => innerWidth<900 && e.touches.length===1 && !$('dlg').open && RED.some(x=>x[0]===V.tab) && !locked() && !$('nav').hidden && !(V.tab==='ps'&&V.wt || V.tab==='tr'&&V.log || V.tab==='ed'&&(V.topic||V.lesson)) && !e.target.closest('.seg,.vrp,.tabs2,.board,.gantt,input,textarea,select,video,.srt,.opor') && e.touches[0].clientX>22 && e.touches[0].clientX<innerWidth-22;
   const kraj = ok => { if (!s) return; const {on,dx,t} = s, i = RED.findIndex(x=>x[0]===V.tab), cilj = RED[i+(dx<0?1:-1)]; s = null; if (!on) return; a.classList.remove('vuce');
     if (ok && cilj && (Math.abs(dx)>70 || Math.abs(dx)>28 && performance.now()-t<260)) odaberi(cilj[0]); else if (!RM.matches){ a.classList.add('vrati'); setTimeout(()=>a.classList.remove('vrati'),300) } a.style.removeProperty('--dx') };
   a.addEventListener('touchstart',e=>{ s = smije(e) ? {x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,t:performance.now(),on:false} : null },{passive:true});
