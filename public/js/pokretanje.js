@@ -33,6 +33,7 @@ function prijelaz(root){
 }
 /* brojke se pri ulasku odbroje do svoje vrijednosti */
 function broji(e){ const t = e.textContent; if (!/\d/.test(t)) return; const t0 = performance.now(), f = () => { const x = Math.min(1,(performance.now()-t0)/750), k = 1-Math.pow(1-x,3); e.textContent = x<1 ? t.replace(/\d+/g,n=>Math.round(n*k)) : t; if (x<1 && e.isConnected) requestAnimationFrame(f); else e.textContent = t }; f() }
+const visinaTrake = () => document.body.style.setProperty('--lb',$('livebar').hidden?'0px':$('livebar').offsetHeight+10+'px');
 function render(){
   if (!ready) return;
   const root = $('app'), hello = isNewbie();
@@ -46,7 +47,7 @@ function render(){
   document.body.dataset.tab = hello?'':V.tab; document.body.dataset.sub = V.tab==='tr'?V.sub:V.tab==='ob'?V.view:V.tab==='cl'?V.cview:'';
   document.body.classList.toggle('pson',V.tab==='ps'&&!hello);
   root.replaceChildren(...(status?[h('p',{className:'warn',role:'alert',textContent:status})]:[]), ...[...view.childNodes].filter(n=>n.nodeType===1));
-  prijelaz(root); drawBar(); document.body.classList.toggle('haslive',!$('livebar').hidden);
+  drawBar(); document.body.classList.toggle('haslive',!$('livebar').hidden); visinaTrake(); stane(root); prijelaz(root);
   if (back && !hello){ const f = back; back = null; try { open(f.cur[0],f.cur[1]??undefined) } catch(e){} }
 }
 async function init(){

@@ -24,6 +24,7 @@ const P = {osoba:'<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c1-4 
 const svg = n => { const s = h('span'); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>'; return s.firstChild };
 const ibtn = (n,label,fn) => h('button',{type:'button',className:'i',ariaLabel:label,onclick:fn}, svg(n));
 const check = (done,label,fn) => h('button',{type:'button',className:'ck',ariaLabel:(done?'Vrati: ':'Obavljeno: ')+label,onclick:fn}, h('span',{},svg('ok')));
+const naslov = t => h('div',{className:'sp glava'}, h('h1',{textContent:t}), innerWidth<900 && h('button',{type:'button',className:'i plu',ariaLabel:'Dodaj',onclick:()=>openAdd()}, svg('plus')));
 const sec = (title,...k) => h('section',{}, title && h('h2',{textContent:title}), ...k);
 const mute = t => h('p',{className:'mute',textContent:t});
 const arm = fn => { let on = false; return e => { if (on) return fn(); on = true; const b = e.currentTarget; b.className = ''; b.textContent = 'Sigurno?' } };

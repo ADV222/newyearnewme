@@ -2,7 +2,7 @@
 const openDay = key => { V.offset = Math.round((D(key)-D(today()))/864e5); V.view = 'dan'; render(); scrollTo(0,0) };
 const dailies = key => kind('daily').filter(i=>!i.date||i.date===key);
 function renderOb(root){
-  root.append(h('h1',{textContent:'Obaveze'}), seg([['dan','Dan'],['sve','Sve upisano']],V.view,k=>{ V.view = k; render() }));
+  root.append(naslov('Obaveze'), seg([['dan','Dan'],['sve','Sve upisano']],V.view,k=>{ V.view = k; render() }));
   ({dan:obDay,sve:obAll}[V.view]||obDay)(root);
 }
 function obDay(root){

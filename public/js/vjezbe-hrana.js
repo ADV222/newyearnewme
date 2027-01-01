@@ -95,7 +95,6 @@ const actIn = v => v.type==='gym' ? 'gym' : v['a_'+v.type];
 const actShow = v => ({a_kar:v.type==='kar',a_spo:v.type==='spo'});
 const actInfo = (act,own,rpe) => num(own)>0 ? `Računam po tvom: ${Math.round(num(own))} kcal na sat.` : `${ACT_[act][1].replace(' (procjena)','')}: prosječno oko ${Math.round(perH(act,'',rpe)/10)*10} kcal na sat za ${kgT(kgNow())} kg${settings.profile?.kg?'':'. Upiši svoju težinu u kalkulator pod Kalorije za točniji broj'}.`;
 /* ---- nakon treninga ---- */
-const askReady = () => { const l = logs().find(x=>!x.skipped && !(x.ready>0) && !x.noReady && x.date>=addDays(today(),-2)); return l && h('div',{className:'card'}, h('h2',{textContent:'Koliko ti je trebalo doma i pod tuš?'}), mute(`Nakon „${l.title}“, ${short(l.date)} Iz toga računam prosjek.`), h('div',{className:'row'}, btn('Upiši',()=>open('after',l.id),'p'), btn('Ne znam',()=>save({...l,noReady:true})))) };
 const kcalOf = id => items['k-'+id]?.kcal;
 function putKcal(l, k){ if (k>0 && k<10000) save({id:'k-'+l.id,kind:'kcal',type:'out',title:l.title+(l.dur?', '+l.dur+' min':''),kcal:Math.round(k),date:l.date},true) }
 function afterForm(id){ const l = items[id]; if (!l) return;

@@ -35,11 +35,11 @@ const bump = d => { if (!L?.rest) return; L.rest.end = Math.max(Date.now(),L.res
 function pauseLive(){ unlock(); if (L.pausedAt){ const d = Date.now()-L.pausedAt; L.off += d; if (L.rest) L.rest.end += d; L.pausedAt = null } else L.pausedAt = Date.now(); saveLive(); drawLive(); drawBar() }
 /* donja traka: odmor, a na drugim stranicama i trajanje */
 function drawBar(){
-  const b = $('livebar'), r = L?.rest; b.hidden = !L || (V.tab==='live' && !r); if (b.hidden) return b.replaceChildren();
+  const b = $('livebar'), r = L?.rest; b.hidden = !L || (V.tab==='live' && !r); if (b.hidden){ b.replaceChildren(); return visinaTrake() }
   const n = nextSet(), nx = n ? `Slijedi: ${n.e.n}, serija ${n.j+1}` : 'Zadnja serija je gotova';
   b.replaceChildren(...(r ? [h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{id:'rtxt',role:'timer'}), h('div',{className:'sm',textContent:nx})), V.tab!=='live' && btn('Trening',()=>go('live'))), h('div',{className:'meter'}, h('i',{id:'rbar'})), settings.tips!==false && h('div',{className:'tip'}, h('p',{textContent:tipNow()}), h('button',{type:'button',textContent:'Drugi',ariaLabel:'Drugi savjet',onclick:()=>{ L.tip = (L.tip||0)+1; L.rest.tip = null; tipNow(); saveLive(); drawBar() }})), h('div',{className:'row nw'}, btn('−15 s',()=>bump(-15)), btn('+15 s',()=>bump(15)), btn('Preskoči',()=>{ L.rest = null; saveLive(); drawBar() }))]
     : [h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{id:'btime'}), h('div',{className:'sm',textContent:L.title})), btn('Nastavi trening',()=>go('live')))]));
-  tick();
+  tick(); visinaTrake();
 }
 function tick(){
   if (!L) return; const t = clock(liveSecs()), set = (id,x) => { const e = $(id); if (e && e.textContent!==x) e.textContent = x };

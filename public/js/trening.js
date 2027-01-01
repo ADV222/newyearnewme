@@ -15,29 +15,41 @@ function renderHome(root){
   const g = hr>=4&&hr<11?'Dobro jutro':hr>=11&&hr<18?'Dobar dan':'Dobra večer', free = Math.max(0,d.end-d.start-left.reduce((a,r)=>a+r.e+r.t-Math.max(r.s,d.start),0));
   const inj = kind('injury').filter(i=>!i.healed), clashN = left.filter((r,n)=>n && left[n-1].e+left[n-1].t>r.s).length, bad = window.racun && !window.racun.state.ok && window.racun.state.text;
   const sve = [...left,...d.done.map(i=>({i,s:i.s??1e4,e:(i.s??1e4)+i.dur,done:true}))].sort((a,b)=>a.s-b.s), lijevo = h('div',{className:'col dl'}), desno = h('div',{className:'col dd'}); root = huge() ? desno : full;
-  const glava = [h('header',{className:'who'}, h('div',{className:'grow'}, h('span',{textContent:g+', '}), h('b',{textContent:settings.name})), h('button',{type:'button',className:'ava',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, (settings.name||'?').trim().charAt(0).toUpperCase())),
+  const glava = [h('header',{className:'who'}, h('div',{className:'grow'}, h('span',{textContent:g+', '}), h('b',{textContent:settings.name})), !wide() && !lock && ibtn('plus','Dodaj',()=>openAdd()), h('button',{type:'button',className:'ava',ariaLabel:'Račun, odjava i postavke',onclick:()=>go('rac')}, (settings.name||'?').trim().charAt(0).toUpperCase())),
     h('div',{}, h('h1',{className:'head',textContent:left.length?`Još ${stvari(left.length)} danas`:d.done.length?'Sve za danas je gotovo':'Danas je slobodan dan'}), h('p',{className:'mute',style:'font-size:15px;margin-top:6px',textContent:DAYL[D(t).getDay()]+', '+long(t)+(left.length?`. Slobodno oko ${mins(Math.round(free/15)*15).replace(/ /g,'\u00a0')}.`:'')}))];
   root.append(...glava);
   if (bad) root.append(h('p',{className:'warn',role:'alert',textContent:bad}));
-  { const x = installHint(); if (x) root.append(x) }
+  if (wide()){ const x = installHint(); if (x) root.append(x) }
   const asks = h('div',{className:'asks'});
-  if (wk) asks.append(h('div',{className:'card'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('h2',{textContent:'Kad si se probudio?'}), mute('Od toga slažem ostatak dana.')), btn('Upiši buđenje',()=>open('wake',wk),'p'))));
-  if (undoBox()) asks.append(undoBox());
-  { const a = askReady(); if (a) asks.append(a); for (const i of d.all) if (i.cat==='tr'){ const c = !rdy(t,i.id)?.ok && injAsk(i); if (c) asks.append(c) } }
+  if (wk && lock) asks.append(h('div',{className:'card'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('h2',{textContent:'Kad si se probudio?'}), mute('Od toga slažem ostatak dana.')), btn('Upiši buđenje',()=>open('wake',wk),'p'))));
+  if (wide() && undoBox()) asks.append(undoBox());
+  { for (const i of d.all) if (i.cat==='tr'){ const c = !rdy(t,i.id)?.ok && injAsk(i); if (c) asks.append(c) } }
   if (asks.childNodes.length) root.append(asks);
   const satovi = krug(d,sve.filter(r=>r.s<1e4),left[0]), ploc = brojke(t); if (huge()) lijevo.append(satovi,ploc); else root.append(satovi);
-  root.append(h('div',{className:'card lista'}, ...(sve.length?sve.slice(0,10).map(r=>h('div',{className:'red '+r.i.cat+(r.done?' done':'')}, check(r.done,r.i.it.title,()=>toggle(r.i)), h('button',{type:'button',className:'redb',onclick:()=>open('info',{id:r.i.id,key:t,...(r.s<1e4?{s:r.s,e:r.e}:{})})}, h('span',{}, h('b',{textContent:r.i.it.title}), h('small',{textContent:mins(r.e-r.s)})), h('span',{className:'num',textContent:r.s<1e4?fmt(r.s):''})))):[h('p',{className:'mute',style:'padding:12px 14px',textContent:'Ništa nije upisano za danas.'})]),
-    !lock && h('button',{type:'button',className:'redd',onclick:()=>openAdd()}, svg('plus'), 'Dodaj')));
-  if (sve.length>10) root.append(mute('i još '+(sve.length-10)));
-  if (d.out.length>0) root.append(h('p',{className:'warn',textContent:'Ne stane: '+d.out.map(i=>i.it.title).join(', ')})); if (clashN>0) root.append(h('p',{className:'warn',textContent:'Neke se stvari preklapaju, pogledaj Obaveze.'}));
+  root.append(h('div',{className:'card lista'}, ...(sve.length?(wide()?sve.slice(0,10):sve).map(r=>h('div',{className:'red '+r.i.cat+(r.done?' done':'')}, check(r.done,r.i.it.title,()=>toggle(r.i)), h('button',{type:'button',className:'redb',onclick:()=>open('info',{id:r.i.id,key:t,...(r.s<1e4?{s:r.s,e:r.e}:{})})}, h('span',{}, h('b',{textContent:r.i.it.title}), h('small',{textContent:mins(r.e-r.s)})), h('span',{className:'num',textContent:r.s<1e4?fmt(r.s):''})))):[h('p',{className:'mute',style:'padding:12px 14px',textContent:'Ništa nije upisano za danas.'})]),
+    wide() && !lock && h('button',{type:'button',className:'redd',onclick:()=>openAdd()}, svg('plus'), 'Dodaj')));
+  if (wide() && sve.length>10) root.append(mute('i još '+(sve.length-10)));
+  if (d.out.length>0) root.append(h('p',{className:'warn jed',textContent:'Ne stane: '+d.out.map(i=>i.it.title).join(', ')})); if (clashN>0) root.append(h('p',{className:'warn jed',textContent:'Neke se stvari preklapaju, pogledaj Obaveze.'}));
   if (!huge()) root.append(ploc);
-  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',!huge()&&dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
-  { const x = goalBox(); if (x) (huge()?lijevo:root).append(x) }
+  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',!huge()&&dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length && wide()) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
+  if (wide()){ const x = goalBox(); if (x) (huge()?lijevo:root).append(x) }
   if (lock) root.append(h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')));
   if (!huge()) return;
   const dl2 = dailies(t); if (dl2.length) root.append(sec('Dnevni zadaci', h('div',{className:'card lista'}, ...dl2.map(it=>{ const ok = !!it.done?.[t]; return h('div',{className:'red'+(ok?' done':'')}, check(ok,it.title,()=>save({...it,done:{...(it.done||{}),[t]:!ok}})), h('div',{className:'redb'}, h('span',{}, h('b',{textContent:it.title})))) }))));
   full.append(h('div',{className:'home2'}, lijevo, desno));
 }
+/* početna na mobitelu stane u jedan zaslon: prvo se smanji krug, pa se sklone obavljene stvari, brojke (samo dok čeka „Pročitao sam“) i na kraju višak redova */
+function stane(root){
+  if (V.tab!=='home' || wide() || isNewbie()) return; const l = root.querySelector('.lista'), k = root.querySelector('.krug'); if (!l || !k) return;
+  const vise = () => root.scrollHeight>root.clientHeight+1, redovi = () => [...l.querySelectorAll('.red')]; let n = 0;
+  const jos = h('button',{type:'button',className:'jos',onclick:()=>{ if (locked()) return toast('Prvo klikni „Pročitao sam“.'); V.offset = 0; V.view = 'dan'; go('ob') }}), makni = e => { e.remove(); n++; jos.textContent = 'i još '+n; if (!jos.isConnected) l.append(jos) };
+  for (const e of redovi().filter(x=>x.classList.contains('done'))) if (vise()) makni(e);
+  if (vise() && locked()) root.querySelector('.brojke')?.remove();
+  for (const e of redovi().reverse()) if (vise() && redovi().length>3) makni(e);
+  if (vise()) root.querySelector('.brojke')?.remove();
+  for (const e of redovi().reverse()) if (vise() && redovi().length>1) makni(e);
+}
+{ let vis = innerHeight, t; addEventListener('resize',()=>{ clearTimeout(t); t = setTimeout(()=>{ if (ready && V.tab==='home' && !wide() && !$('dlg').open && Math.abs(innerHeight-vis)>8){ vis = innerHeight; render() } },150) }) }
 /* tri brojke na početnoj; dodir vodi na detalje */
 function brojke(t){
   const mon = addDays(t,-((D(t).getDay()+6)%7)), kc = kind('kcal').filter(x=>x.date===t&&x.type==='in').reduce((a,x)=>a+x.kcal,0), n = need(settings.profile), sl = slept(t), tr = real().filter(l=>l.date>=mon).length, cilj = +settings.goals?.tn || new Set(kind('routine').filter(r=>catOf(r)==='tr').flatMap(r=>r.days.map(x=>r.id+x))).size;
@@ -45,7 +57,7 @@ function brojke(t){
   return h('div',{className:'brojke'}, pl('Kalorije',String(kc),n?kc/n:0,'kcal'), pl('San',sl!=null?mins(sl).replace(' min',''):'–',sl!=null?sl/60/(settings.sleep||8):0,'san'), pl('Treninzi',cilj?tr+' od '+cilj:String(tr),cilj?tr/cilj:0,'dnevnik'));
 }
 /* aplikacija bez adresne trake: dodavanje na početni zaslon */
-let installEv = null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEv = e; if (ready && V.tab==='home' && !$('dlg').open) render() });
+let installEv = null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEv = e; if (ready && ['home','rac'].includes(V.tab) && !$('dlg').open) render() });
 function installHint(){
   const K = 'moj-dan-savjet', app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iPhone|iPad|iPod/.test(navigator.userAgent); let off = false; try { off = !!localStorage.getItem(K) } catch(e){}
   if (app || off || !(ios || installEv)) return null; const hide = () => { try { localStorage.setItem(K,'1') } catch(e){} render() };
@@ -55,6 +67,7 @@ function installHint(){
 function renderRac(root){
   const c = iso(new Date());
   root.append(h('div',{className:'row nw'}, ibtn('l','Natrag',()=>go('home')), h('h1',{textContent:'Račun'})), h('div',{className:'card'}, h('div',{className:'row nw'}, h('span',{className:'ava',textContent:(settings.name||'?').trim().charAt(0).toUpperCase()}), h('div',{className:'grow'}, h('h2',{textContent:settings.name}), mute([settings.profile?.cm&&kgT(settings.profile.cm)+' cm',settings.profile?.kg&&kgT(settings.profile.kg)+' kg'].filter(Boolean).join(' · ')))), h('div',{className:'row'}, btn('Moji podaci i ciljevi',()=>{ V.wizOpen = true; V.wiz = null; go('home') }), settings.wakes[c] && btn('Ispravi buđenje ('+settings.wakes[c]+')',()=>open('wake',c)))));
+  if (!wide()){ const g = goalBox(), x = installHint(); if (g) root.append(g); if (x) root.append(x) }
   if (window.racun) root.append(accountBox());
 }
 let dl = null;
@@ -78,8 +91,7 @@ function renderTr(root){
 }
 function trDay(full){
   const root = h('div',{className:'col'}); full.append(h('div',{className:'trd'}, oporavakBox(), root));
-  const t = today(), list = dayItems(t).filter(i=>i.cat==='tr'), rows = dayData(t).rows, plans = kind('routine').filter(i=>catOf(i)==='tr'), mon = addDays(t,-((D(t).getDay()+6)%7)), wk = real().filter(l=>l.date>=mon), ar = askReady();
-  if (ar) root.append(ar);
+  const t = today(), list = dayItems(t).filter(i=>i.cat==='tr'), rows = dayData(t).rows, plans = kind('routine').filter(i=>catOf(i)==='tr'), mon = addDays(t,-((D(t).getDay()+6)%7)), wk = real().filter(l=>l.date>=mon);
   root.append(sec('Jesi li trenirao?', ...list.flatMap(i=>{ const r = rows.find(r=>r.i.id===i.id), alt = rdy(t,i.id)?.alt, x = alt || exList(i.it);
     return [injAsk(i), h('div',{className:'card tr'+(i.done?' done':'')}, h('div',{}, h('b',{textContent:i.it.title+(alt?' (zamjena zbog ozljede)':''),style:'font-size:20px'}), h('div',{className:'mute',textContent:i.done?'odrađeno':r?`u ${fmt(r.s)}, spreman oko ${fmt(r.e+r.t)}`:'danas nema slobodnog mjesta'})),
       !alt && actOf(i.it)!=='gym' && h('p',{textContent:`${ACT_[actOf(i.it)][1]}, oko ${Math.round(perH(actOf(i.it),i.it.kcalh)*i.it.dur/60)} kcal`}),

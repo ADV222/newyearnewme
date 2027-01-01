@@ -5,7 +5,7 @@ const pickDay = key => { V.offset = Math.round((D(key)-D(today()))/864e5); V.mon
 const selKey = () => addDays(today(),V.offset);
 function renderCl(root){
   const key = selKey();
-  root.append(h('h1',{textContent:'Kalendar'}), seg([['mjesec','Mjesec'],['tjedan','Tjedan'],['popis','Što slijedi']],V.cview,k=>{ V.cview = k; V.month = key.slice(0,7); render() }));
+  root.append(naslov('Kalendar'), seg([['mjesec','Mjesec'],['tjedan','Tjedan'],['popis','Što slijedi']],V.cview,k=>{ V.cview = k; V.month = key.slice(0,7); render() }));
   const filt = h('div',{className:'legend'}, ...[['sve','Sve'],...Object.entries(CAT)].map(([c,l])=>{ const b = h('button',{type:'button',className:'flt '+c,onclick:()=>{ V.cf = c; render() }}, c!=='sve' && h('i',{className:'dot'}), l); b.setAttribute('aria-pressed',V.cf===c); return b }));
   ({mjesec:clMonth,tjedan:clWeek,popis:clNext})[V.cview](root,key,filt);
 }
