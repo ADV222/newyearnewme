@@ -22,16 +22,16 @@ function izbornik(lock){
     const r = n.getBoundingClientRect(), k = RED[Math.max(0,Math.min(RED.length-1,Math.floor((e.clientX-r.left)/r.width*RED.length)))][0]; if (k!==s.k){ s.k = k; if (k!==V.tab) odaberi(k) } });
   const kraj = e => { if (!s || e.pointerId!==s.id) return; gutaj = s.on; s = null; n.classList.remove('vuci'); setTimeout(()=>{ gutaj = false },80) }; n.addEventListener('pointerup',kraj); n.addEventListener('pointercancel',kraj);
   n.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault(); gutaj = false } },true); }
-/* povlačenje same stranice lijevo ili desno vodi na susjednu kategoriju */
-{ const a = $('app'); let s = null;
-  const smije = e => innerWidth<900 && e.touches.length===1 && !$('dlg').open && RED.some(x=>x[0]===V.tab) && !locked() && !$('nav').hidden && !(V.tab==='ps'&&V.wt || V.tab==='tr'&&V.log || V.tab==='ed'&&(V.topic||V.lesson)) && !e.target.closest('.seg,.vrp,.tabs2,.board,.gantt,input,textarea,select,video,.srt,.opor') && e.touches[0].clientX>22 && e.touches[0].clientX<innerWidth-22;
+/* povlačenje bilo gdje po zaslonu lijevo ili desno vodi na susjednu kategoriju */
+{ const a = $('app'), D_ = document, rub_ = matchMedia('(display-mode:standalone)').matches || navigator.standalone ? 3 : 6; let s = null;
+  const smije = e => innerWidth<900 && e.touches.length===1 && !$('dlg').open && RED.some(x=>x[0]===V.tab) && !locked() && !$('nav').hidden && !(V.tab==='ps'&&V.wt || V.tab==='tr'&&V.log) && !e.target.closest?.('nav,dialog,#livebar,#toast,#fab,.seg,.vrp,.tabs2,.board,.gantt,input,textarea,select,video,.srt') && !(e.target.closest?.('.opor .poz') && naTijelu(e.touches[0].clientX)) && e.touches[0].clientX>rub_ && e.touches[0].clientX<innerWidth-rub_;
   const kraj = ok => { if (!s) return; const {on,dx,t} = s, i = RED.findIndex(x=>x[0]===V.tab), cilj = RED[i+(dx<0?1:-1)]; s = null; if (!on) return; a.classList.remove('vuce');
     if (ok && cilj && (Math.abs(dx)>70 || Math.abs(dx)>28 && performance.now()-t<260)) odaberi(cilj[0]); else if (!RM.matches){ a.classList.add('vrati'); setTimeout(()=>a.classList.remove('vrati'),300) } a.style.removeProperty('--dx') };
-  a.addEventListener('touchstart',e=>{ s = smije(e) ? {x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,t:performance.now(),on:false} : null },{passive:true});
-  a.addEventListener('touchmove',e=>{ if (!s) return; if (e.touches.length>1) return kraj(false); const dx = e.touches[0].clientX-s.x, dy = e.touches[0].clientY-s.y;
+  D_.addEventListener('touchstart',e=>{ s = smije(e) ? {x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,t:performance.now(),on:false} : null },{passive:true});
+  D_.addEventListener('touchmove',e=>{ if (!s) return; if (e.touches.length>1) return kraj(false); const dx = e.touches[0].clientX-s.x, dy = e.touches[0].clientY-s.y;
     if (!s.on){ if (Math.abs(dy)>10 && Math.abs(dy)>Math.abs(dx)) return void(s = null); if (Math.abs(dx)<12 || Math.abs(dx)<Math.abs(dy)*1.3) return; s.on = true; a.classList.remove('ud','ul'); a.classList.add('vuce') }
     if (e.cancelable) e.preventDefault(); s.dx = dx; const i = RED.findIndex(x=>x[0]===V.tab), rub = !RED[i+(dx<0?1:-1)]; a.style.setProperty('--dx',dx*(rub?.2:.75)+'px') },{passive:false});
-  a.addEventListener('touchend',()=>kraj(true)); a.addEventListener('touchcancel',()=>kraj(false)); }
+  D_.addEventListener('touchend',()=>kraj(true)); D_.addEventListener('touchcancel',()=>kraj(false)); }
 /* prijelazi: nova stranica uđe sa strane, a otvorena stavka se raširi iz svoje kartice */
 let potpis = '', dub = 0, redBr = 0, dodir = null, blokovi = {}, pil = null, vrpca = {};
 document.addEventListener('click',e=>{ const b = e.target.closest?.('button,.tap,.card'); dodir = b && $('app').contains(b) ? {r:(b.closest('.it,.pcard,.red,.tr2,.tr3,.bcard')||b).getBoundingClientRect(),t:performance.now()} : null },true);

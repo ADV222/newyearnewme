@@ -1,5 +1,5 @@
 /* Rad bez interneta: uvijek prvo pokušava mrežu, pa nova verzija stiže čim je objaviš. */
-const CACHE = 'moj-dan-v12';
+const CACHE = 'moj-dan-v13';
 const FILES = [
   "/",
   "/css/stil.css",
@@ -20,14 +20,11 @@ const FILES = [
   "/js/tijelo-obrisi.js",
   "/js/tijelo-3d.js",
   "/js/tijelo.js",
-  "/tijelo/m-p-d.png",
-  "/tijelo/m-z-d.png",
-  "/tijelo/f-p-d.png",
-  "/tijelo/f-z-d.png",
-  "/tijelo/m-p.webp",
-  "/tijelo/m-z.webp",
-  "/tijelo/f-p.webp",
-  "/tijelo/f-z.webp",
+  "/js/tijelo-model.js",
+  "/tijelo/muskarac.tj",
+  "/tijelo/zena.tj",
+  "/tijelo/m-model.webp",
+  "/tijelo/f-model.webp",
   "/js/trening.js",
   "/js/vjezbe-hrana.js",
   "/js/profil.js",

@@ -70,6 +70,7 @@ function renderRac(root){
   root.append(h('div',{className:'row nw'}, ibtn('l','Natrag',()=>go('home')), h('h1',{textContent:'Račun'})), h('div',{className:'card'}, h('div',{className:'row nw'}, h('span',{className:'ava',textContent:(settings.name||'?').trim().charAt(0).toUpperCase()}), h('div',{className:'grow'}, h('h2',{textContent:settings.name}), mute([settings.profile?.cm&&kgT(settings.profile.cm)+' cm',settings.profile?.kg&&kgT(settings.profile.kg)+' kg'].filter(Boolean).join(' · ')))), h('div',{className:'row'}, btn('Moji podaci i ciljevi',()=>{ V.wizOpen = true; V.wiz = null; go('home') }), settings.wakes[c] && btn('Ispravi buđenje ('+settings.wakes[c]+')',()=>open('wake',c)))));
   if (!wide()){ const g = goalBox(), x = installHint(); if (g) root.append(g); if (x) root.append(x) }
   if (window.racun) root.append(accountBox());
+  root.append(h('p',{className:'mute izvor'}, '3D model tijela je prilagođen: ', h('a',{href:'https://github.com/cadenburleson/fitnit-anatomy',target:'_blank',rel:'noopener',textContent:'Fitnit Anatomy'}), ' by Caden Burleson i BodyParts3D, © The Database Center for Life Science, oboje pod licencom ', h('a',{href:'https://creativecommons.org/licenses/by/4.0/',target:'_blank',rel:'noopener',textContent:'CC BY 4.0'}), '.'));
 }
 let dl = null;
 async function exportAll(){ const out = {}; for (const o of [settings,...Object.values(items)]){ const {id,...d} = o; out[id] = d } try { await dl.save({filename:'Moj dan kopija.json',data:JSON.stringify(out)}) } catch(e){ toast('Kopija nije spremljena.') } }

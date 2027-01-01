@@ -5,8 +5,8 @@ const RM = matchMedia('(prefers-reduced-motion:reduce)'), NS = 'http://www.w3.or
 const spol = () => settings.profile?.sex==='f' ? 'f' : 'm';
 const se = (t,a={}) => { const e = document.createElementNS(NS,t); for (const k in a) e.setAttribute(k,a[k]); return e };
 const glavni = (m,v,s) => Object.keys(TG).find(g=>TG[g]===m && SIDRA[s+v][g]);
-/* jedan model: dvije strane, svaka sa svojim mišićima; element se čuva da se boje i pokreti prelijevaju */
-function model(naKlik){
+/* stari model, dvije slike (rezerva): dvije strane, svaka sa svojim mišićima; element se čuva da se boje i pokreti prelijevaju */
+function modelSlika(naKlik){
   const el = h('div',{className:'tij'}), tijelo = h('div',{className:'tij-o'}); el.append(h('div',{className:'tij-s'}), tijelo); let sex = '', strane = {}, v0 = '';
   const slozi = s => { sex = s; strane = {}; tijelo.replaceChildren(...['p','z'].map(v=>{
     const boja = se('svg',{viewBox:'0 0 361.16 541.87',class:'tij-b','aria-hidden':'true'}), klik = se('svg',{viewBox:'0 0 361.16 541.87','aria-hidden':'true'}), m = [];
@@ -14,12 +14,12 @@ function model(naKlik){
     const e = h('div',{className:'tij-l'}, h('img',{src:`/tijelo/${s}-${v}.webp`,alt:'',draggable:false}), boja, klik); strane[v] = {e,m}; return e })) };
   /* okretanje: 3D tijelo zamijeni sliku dok se vrti, a na kraju se slika vrati */
   let kut = 0, jak0 = {}, kadar = 0, vrti = false, red = 0;
-  const kljuc = () => sex+JSON.stringify(jak0), oboji = () => { if (model.k!==kljuc()){ T3.boje(sex,jak0); model.k = kljuc() } }, pripremi = () => { clearTimeout(red); red = setTimeout(()=>{ if (!el.isConnected || vrti) return; T3.spremi(sex); T3.moze(sex) ? oboji() : red = setTimeout(pripremi,500) },450) };
-  const moze = () => sex && !RM.matches && T3.moze(sex) && (!model.tko || model.tko===el);
+  const kljuc = () => sex+JSON.stringify(jak0), oboji = () => { if (modelSlika.k!==kljuc()){ T3.boje(sex,jak0); modelSlika.k = kljuc() } }, pripremi = () => { clearTimeout(red); red = setTimeout(()=>{ if (!el.isConnected || vrti) return; T3.spremi(sex); T3.moze(sex) ? oboji() : red = setTimeout(pripremi,500) },450) };
+  const moze = () => sex && !RM.matches && T3.moze(sex) && (!modelSlika.tko || modelSlika.tko===el);
   const pokaziSve = v => { v0 = v; for (const k in strane) strane[k].e.classList.toggle('na',k===v) };
-  const pocni = () => { cancelAnimationFrame(kadar); if (!vrti){ vrti = true; model.tko = el; oboji(); T3.crtaj(sex,kut); model.g?.cancel(); el.append(T3.platno()); tijelo.classList.add('bez'); tijelo.style.visibility = 'hidden' } };
-  const gotovo = v => { kut = v==='z'?Math.PI:0; T3.crtaj(sex,kut); pokaziSve(v); tijelo.style.visibility = ''; vrti = false; model.tko = null; const c = T3.platno(); requestAnimationFrame(()=>{ if (vrti || model.tko) return; const g = model.g = c.animate([{opacity:1},{opacity:0}],{duration:110,fill:'forwards'}); g.onfinish = () => { if (!vrti){ tijelo.classList.remove('bez'); if (!model.tko && c.parentNode===el) c.remove() } g.cancel() } }) };
-  const do_ = (cilj,ms,lako,kraj) => { const a = kut, t0 = performance.now(), v = Math.abs(Math.round(cilj/Math.PI))%2?'z':'p'; pokaziSve(v); const f = () => { if (!T3.moze(sex)){ vrti = false; model.tko = null; tijelo.style.visibility = ''; kut = v==='z'?Math.PI:0; return kraj?.(v) } const x = Math.min(1,(performance.now()-t0)/ms); kut = a+(cilj-a)*lako(x); T3.crtaj(sex,kut); if (x<1) kadar = requestAnimationFrame(f); else { gotovo(v); kraj?.(v) } }; f() };
+  const pocni = () => { cancelAnimationFrame(kadar); if (!vrti){ vrti = true; modelSlika.tko = el; oboji(); T3.crtaj(sex,kut); modelSlika.g?.cancel(); el.append(T3.platno()); tijelo.classList.add('bez'); tijelo.style.visibility = 'hidden' } };
+  const gotovo = v => { kut = v==='z'?Math.PI:0; T3.crtaj(sex,kut); pokaziSve(v); tijelo.style.visibility = ''; vrti = false; modelSlika.tko = null; const c = T3.platno(); requestAnimationFrame(()=>{ if (vrti || modelSlika.tko) return; const g = modelSlika.g = c.animate([{opacity:1},{opacity:0}],{duration:110,fill:'forwards'}); g.onfinish = () => { if (!vrti){ tijelo.classList.remove('bez'); if (!modelSlika.tko && c.parentNode===el) c.remove() } g.cancel() } }) };
+  const do_ = (cilj,ms,lako,kraj) => { const a = kut, t0 = performance.now(), v = Math.abs(Math.round(cilj/Math.PI))%2?'z':'p'; pokaziSve(v); const f = () => { if (!T3.moze(sex)){ vrti = false; modelSlika.tko = null; tijelo.style.visibility = ''; kut = v==='z'?Math.PI:0; return kraj?.(v) } const x = Math.min(1,(performance.now()-t0)/ms); kut = a+(cilj-a)*lako(x); T3.crtaj(sex,kut); if (x<1) kadar = requestAnimationFrame(f); else { gotovo(v); kraj?.(v) } }; f() };
   const meko = x => x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2, stani = x => 1-Math.pow(1-x,3);
   const prst = {moze, pocni:()=>{ pocni(); prst.a = kut }, pomak:dx=>{ if (!T3.moze(sex)) return; kut = prst.a+dx*Math.PI/230; T3.crtaj(sex,kut) }, pusti:(brzina,kraj)=>{ const c = Math.round((kut+brzina*150*Math.PI/230)/Math.PI)*Math.PI; do_(c,Math.max(260,Math.min(800,Math.abs(c-kut)*330)),stani,kraj) }};
   return {el, prst, crtaj({v,jak={},fok=null,t}){
@@ -45,18 +45,21 @@ function oporavak(n=0){
 const zadnjiPut = m => real().filter(l=>misici(l).includes(m)).sort((a,b)=>a.date+a.start<b.date+b.start?1:-1)[0];
 /* natpisi uz tijelo: strana zaslona i visina */
 const MJ = {p:{ra:['L',34],bi:['L',112],pr:['R',34],tb:['R',112],kv:['R',330],li:['L',395]},z:{ra:['L',34],tc:['L',112],le:['R',34],gl:['R',112],lo:['R',330],li:['L',395]}};
+/* kad je tijelo ukoso: natpis ide na onu stranu na kojoj je mišić, gore uz glavu i ruke, dolje uz noge */
+const mjesta = (l,W) => { const g = {}; for (const x of l.sort((a,b)=>b[2]-a[2])){ const k = (x[1].X<W/2?'L':'R')+(['kv','lo','li'].includes(x[0])?330:34); (g[k] ||= []).length<2 && g[k].push(x) } return Object.entries(g).flatMap(([k,a])=>a.sort((a,b)=>a[1].Y-b[1].Y).map((x,i)=>[x[0],[k[0],+k.slice(1)+i*(k.endsWith('330')?65:78)]])) };
 let OP = null;
+const naTijelu = x => x>innerWidth*.15 && x<innerWidth*.85;
 function oporavakBox(){
   V.ts ||= 'p'; V.td ||= 0;
   if (!OP){
     const poz = h('div',{className:'poz'}), lin = se('svg',{class:'poz-l','aria-hidden':'true'}), nat = h('div'), kart = h('div'), m = model(k=>OP.klik(k));
     poz.append(h('div',{className:'poz-u'}, m.el, lin, nat)); OP = {el:h('div',{className:'opor'},poz,kart),poz,lin,nat,kart,m};
-    OP.klik = k => { V.tf = V.tf===k ? null : k; if (V.tf && !glavni(k,V.ts,spol())) V.ts = V.ts==='p'?'z':'p'; OP.crtaj(true) };
+    OP.klik = k => { V.tf = V.tf===k ? null : k; if (V.tf && m.pravi?.() && ['tc','le','gl','lo'].includes(k)) V.ts = 'z'; else if (V.tf && !glavni(k,V.ts,spol())) V.ts = V.ts==='p'?'z':'p'; OP.crtaj(true); OP.natpis() };
     OP.natpis = () => { const e = $('strana'); if (e) e.textContent = V.ts==='p'?'Straga':'Sprijeda' };
     OP.okreni = () => { V.tf = null; V.ts = V.ts==='p'?'z':'p'; OP.crtaj(true,.8); OP.natpis() };
     /* tijelo se vrti i prstom ili mišem, a kad ga pustiš, stane na bližu stranu */
     { let s = null, gutaj = false; const sakrij = x => { lin.style.opacity = nat.style.opacity = x?0:'' };
-      poz.addEventListener('pointerdown',e=>{ gutaj = false; if (e.isPrimary && !e.button) s = {id:e.pointerId,x:e.clientX,y:e.clientY,on:false,z:[]} });
+      poz.addEventListener('pointerdown',e=>{ gutaj = false; /* rubovi zaslona ostaju za listanje kategorija */ if (e.pointerType!=='mouse' && innerWidth<900 && !naTijelu(e.clientX)) return void(s = null); if (e.isPrimary && !e.button) s = {id:e.pointerId,x:e.clientX,y:e.clientY,on:false,z:[]} });
       poz.addEventListener('pointermove',e=>{ if (!s || e.pointerId!==s.id) return; const dx = e.clientX-s.x; if (!s.on){ if (Math.abs(dx)<8 || Math.abs(dx)<Math.abs(e.clientY-s.y)) return; s.on = true; s.x = e.clientX; s.tri = m.prst.moze(); try { poz.setPointerCapture(s.id) } catch(x){} if (V.tf){ V.tf = null; OP.crtaj(true) } sakrij(true); if (s.tri) m.prst.pocni(); return }
         s.z.push([performance.now(),e.clientX]); if (s.z.length>6) s.z.shift(); if (s.tri) m.prst.pomak(e.clientX-s.x) });
       const kraj = e => { if (!s || e.pointerId!==s.id) return; const q = s; s = null; if (!q.on) return; gutaj = true; setTimeout(()=>{ gutaj = false },60); sakrij(false); const a = q.z[0], b = q.z[q.z.length-1], v = a && b && b[0]>a[0] && performance.now()-b[0]<80 ? (b[1]-a[1])/(b[0]-a[0]) : 0;
@@ -64,9 +67,9 @@ function oporavakBox(){
       poz.addEventListener('pointerup',kraj); poz.addEventListener('pointercancel',kraj); poz.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault() } },true) }
     OP.crtaj = (pokret,kasni=.1) => {
       const s = spol(), v = V.ts, op = oporavak(V.td), W = sirina(), q = innerWidth<900?.9:1, f = V.tf, x = f && SIDRA[s+v][glavni(f,v,s)];
-      lin.setAttribute('viewBox',`0 0 ${W} ${innerWidth<900?505:560}`); m.crtaj({v,jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});
-      poz.classList.toggle('uz',!!f); const dio = f ? [] : Object.entries(MJ[v]).filter(([k])=>op[k]);
-      lin.replaceChildren(...dio.flatMap(([k,[st,top]])=>{ const a = SIDRA[s+v][glavni(k,v,s)]; if (!a) return []; const X = W/2+(st==='R'?1:-1)*(a[0]-.5)*MW*q, Y = 8+a[1]*MH*q, ux = Math.max(98,34+MUS[k][0].length*7.6), lx = st==='R'?W-ux:ux, ly = top+22; return [se('path',{d:`M${lx} ${ly}L${lx+(st==='R'?-10:10)} ${ly}L${X} ${Y}`}),se('circle',{cx:X,cy:Y,r:3.5})] }));
+      lin.setAttribute('viewBox',`0 0 ${W} ${innerWidth<900?505:560}`); const vis = innerWidth<900?505:560; m.crtaj({v,vis,kad:f?{k:f,m:1.75,cy:innerWidth<900?172:205}:null,spreman:()=>OP.crtaj(true,.9),jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});
+      poz.classList.toggle('uz',!!f); const kosi = m.kosi?.(), vid = kosi && !f ? m.vidljivo() : {}, dio = f || m.pravi?.() && !m.tocka('pr') && !m.tocka('le') ? [] : kosi ? mjesta(Object.keys(op).map(k=>[k,vid[k],op[k].j]).filter(x=>x[1]),W) : Object.entries(MJ[v]).filter(([k])=>op[k]);
+      lin.replaceChildren(...dio.flatMap(([k,[st,top]])=>{ const a = SIDRA[s+v][glavni(k,v,s)], t3 = vid[k] || m.tocka?.(k,st); if (!a && !t3) return []; const X = t3 ? t3.X : W/2+(st==='R'?1:-1)*(a[0]-.5)*MW*q, Y = t3 ? t3.Y : 8+a[1]*MH*q, ux = Math.max(98,34+MUS[k][0].length*7.6), lx = st==='R'?W-ux:ux, ly = top+22; return [se('path',{d:`M${lx} ${ly}L${lx+(st==='R'?-10:10)} ${ly}L${X} ${Y}`}),se('circle',{cx:X,cy:Y,r:3.5})] }));
       nat.replaceChildren(...dio.map(([k,[st,top]])=>h('button',{type:'button',className:'nat '+(st==='R'?'de':'li'),style:`top:${top}px`,onclick:()=>OP.klik(k)}, h('b',{textContent:MUS[k][0]}), h('span',{textContent:'još '+op[k].jos+' h'}))));
       if (pokret && !RM.matches) for (const e of [lin,nat]) e.animate([{opacity:0},{opacity:1}],{duration:420,delay:kasni*1000,fill:'backwards'});
       kart.replaceChildren(f ? OP.list(f,op[f]) : OP.dani(op)); if (pokret && !RM.matches && OP.f0!==f) kart.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:460,easing:'cubic-bezier(.16,.84,.24,1)'}); OP.f0 = f; kart.className = f?'uz':'' };
@@ -83,11 +86,11 @@ function oporavakBox(){
   OP.b0 = V.td; OP.f0 = V.tf; OP.crtaj(false); return OP.el;
 }
 /* odabir modela: pri upoznavanju i kasnije s ikone na treningu */
-const modelIzbor = (val,fn) => { const b = h('div',{className:'izb'}), draw = () => b.replaceChildren(...[['m','Muškarac'],['f','Žena']].map(([k,n])=>{ const e = h('button',{type:'button',onclick:()=>{ val = k; for (const x of b.children) x.setAttribute('aria-pressed',x===e); fn(k) }}, h('img',{src:`/tijelo/${k}-p.webp`,alt:''}), h('span',{textContent:n})); e.setAttribute('aria-pressed',val===k); return e })); draw(); return b };
+const modelIzbor = (val,fn) => { const b = h('div',{className:'izb'}), draw = () => b.replaceChildren(...[['m','Muškarac'],['f','Žena']].map(([k,n])=>{ const e = h('button',{type:'button',onclick:()=>{ val = k; for (const x of b.children) x.setAttribute('aria-pressed',x===e); fn(k) }}, h('img',{src:`/tijelo/${k}-model.webp`,alt:''}), h('span',{textContent:n})); e.setAttribute('aria-pressed',val===k); return e })); draw(); return b };
 const modelForm = () => { let s = spol(); sheet('Koji model želiš vidjeti?', mute('Na njemu ti pokazujemo koji se mišići još oporavljaju.'), modelIzbor(s,k=>{ s = k }), btn('Spremi',()=>{ $('dlg').close(); save({...settings,profile:{...(settings.profile||{}),sex:s}}) },'p')) };
 /* trening uživo: model se približi mišiću koji sad radiš i crveni sa svakom serijom */
 let LT = null;
 function liveModel(){ LT ||= (()=>{ const m = model(), el = h('div',{className:'poz liv','ariaHidden':'true'}, h('div',{className:'poz-u'}, m.el)); return {m,el} })();
   const cur = nextSet(), k = (cur?.e||L.exs[L.exs.length-1])?.m, s = spol(), jak = Object.fromEntries(Object.entries(oporavak()).map(([a,o])=>[a,o.j*.6])), n = {}, g = {};
   for (const e of L.exs) if (e.m){ n[e.m] = (n[e.m]||0)+e.sets.length; g[e.m] = (g[e.m]||0)+e.sets.filter(x=>x.ok).length } for (const a in n) jak[a] = Math.max(g[a]/n[a],g[a]?0:0);
-  const v = k && !glavni(k,'p',s) || ['tc','gl','li'].includes(k) ? 'z' : 'p', x = k && SIDRA[s+v][glavni(k,v,s)]; LT.m.crtaj({v,jak,t:x?poravnaj(x[1],170,1.7):poravnaj(.28,170,1.15)}); return LT.el }
+  const v = k && !glavni(k,'p',s) || ['tc','gl','li'].includes(k) ? 'z' : 'p', x = k && SIDRA[s+v][glavni(k,v,s)]; LT.m.crtaj({v,jak,vis:330,kad:x?{k,m:2.05,cy:160}:{y:.72,m:1.45,cy:160},t:x?poravnaj(x[1],170,1.7):poravnaj(.28,170,1.15)}); return LT.el }

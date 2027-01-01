@@ -1,3 +1,9 @@
+3D model (muskarac.tj, zena.tj, m-model.webp, f-model.webp) - CC BY 4.0
+Adapted from "Fitnit Anatomy" by Caden Burleson (https://github.com/cadenburleson/fitnit-anatomy), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution 4.0 International
+Changes: reposed, reshaped (male and female build), simplified head, hands and feet, recolored, hidden geometry removed, converted to a compact binary format.
+
+Stare slike (m-p, m-z, f-p, f-z i karte dubine):
 Crtezi tijela i obrisi misica: js-rich-body-highlighter 0.4.0 (https://github.com/crmapache/js-rich-body-highlighter)
 
 MIT License
