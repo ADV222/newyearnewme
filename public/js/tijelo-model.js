@@ -13,23 +13,31 @@ const M3 = (() => {
     return {v,I,lo,m,sidra,vis:s==='f'?1.615:1.709};
   }
   const spremi = s => podaci[s] ||= ucitaj(s).then(x=>podaci[s].d = x,e=>{ delete podaci[s]; throw e });
-  const VS = `attribute vec3 p,n;attribute vec3 w;attribute float u;uniform vec4 o,k;uniform vec3 b;uniform vec2 r;uniform float lv[12],fv[12];varying vec3 N;varying vec2 F;varying vec4 D;void main(){vec3 q=o.xyz+p*o.w-vec3(0.,b.x,.07);vec3 g=vec3(q.x*r.x+q.z*r.y,q.y,q.z*r.x-q.x*r.y);vec3 m=n/127.;N=vec3(m.x*r.x+m.z*r.y,m.y,m.z*r.x-m.x*r.y);int i=int(w.x+.5);float l=0.,f=0.;for(int j=0;j<12;j++)if(j==i){l=lv[j];f=fv[j];}D=vec4(w.x,w.y,w.z/255.,l);F=vec2(u,f);float h=1.-g.z*.28;gl_Position=vec4(g.x*k.x+k.z*h,g.y*k.y+k.w*h,-g.z*.5*h,h);}`;
-  const FS = iv => (iv?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;varying vec3 N;varying vec2 F;varying vec4 D;uniform float pik;void main(){if(pik>.5){gl_FragColor=vec4(D.x/255.,0.,0.,1.);return;}vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;float ao=pow(clamp(D.z*1.12,0.,1.),1.15),L=D.w,te=D.y<2.5?0.:smoothstep(0.,1.,(D.y-3.)/252.);
-float fib=D.y<2.5?0.:(sin((F.x-.5)*92.)*.5+.5)${iv?'*(1.-smoothstep(.06,.2,fwidth(F.x)*6.))':'*.3'};vec3 b=mix(vec3(.45,.475,.515)*(1.-.12*fib),vec3(.66,.685,.72),te*.75);if(D.y<2.5)b=D.y<.5?vec3(.30,.33,.38):D.y<1.5?vec3(.60,.625,.665):vec3(.52,.545,.59);
-vec3 c=mix(vec3(.98,.10,.07)*(1.-.16*fib),vec3(1.,.52,.47),te*.55);b=mix(b,c,L*(1.-.25*te));b=mix(b,vec3(.36,.60,.98),F.y*(1.-min(1.,L*3.))*.62);
-vec3 l1=normalize(vec3(-.45,.62,.75));float d1=max(dot(n,l1),0.),d2=max(dot(n,normalize(vec3(.8,.15,.35))),0.),r=pow(1.-max(n.z,0.),2.6);
-vec3 li=vec3(.30,.34,.42)*(.55+.45*(n.y*.5+.5))+vec3(1.,.97,.93)*d1*.92+vec3(.34,.46,.66)*d2*.55;vec3 o=b*li*mix(.16,1.,ao)*(1.+F.y*.16)+vec3(.38,.60,1.)*r*.38*ao*(.5+.5*max(dot(n,normalize(vec3(.1,.5,-1.)))+.6,0.));
-o+=pow(max(dot(n,normalize(l1+vec3(0.,0.,1.))),0.),34.)*.16*ao*(1.+te);gl_FragColor=vec4(pow(o,vec3(.9)),1.);}`;
+  const VS = `attribute vec3 p,n;attribute vec3 w;attribute float u;uniform vec4 o,k;uniform vec3 b;uniform vec2 r;uniform float lv[12],fv[12];varying vec3 N,G;varying vec2 F;varying vec4 D;void main(){G=o.xyz+p*o.w;vec3 q=o.xyz+p*o.w-vec3(0.,b.x,.07);vec3 g=vec3(q.x*r.x+q.z*r.y,q.y,q.z*r.x-q.x*r.y);vec3 m=n/127.;N=vec3(m.x*r.x+m.z*r.y,m.y,m.z*r.x-m.x*r.y);int i=int(w.x+.5);float l=0.,f=0.;for(int j=0;j<12;j++)if(j==i){l=lv[j];f=fv[j];}D=vec4(w.x,w.y,w.z/255.,l);F=vec2(u,f);float h=1.-g.z*.28;gl_Position=vec4(g.x*k.x+k.z*h,g.y*k.y+k.w*h,-g.z*.5*h,h);}`;
+  /* vlakna se vide tek kad se model približi: nepravilan šum uzduž mišića, bez ravnih pruga */
+  const FS = iv => (iv?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;varying vec3 N,G;varying vec2 F;varying vec4 D;uniform float pik,bl;
+float ra(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float su(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ra(i),ra(i+vec2(1.,0.)),f.x),mix(ra(i+vec2(0.,1.)),ra(i+1.),f.x),f.y);}
+void main(){if(pik>.5){gl_FragColor=vec4(D.x/255.,0.,0.,1.);return;}vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;float ao=clamp(D.z*1.1,0.,1.),L=D.w,te=D.y<2.5?0.:smoothstep(0.,1.,(D.y-3.)/252.);
+float fib=0.;${iv?'if(D.y>2.5&&bl>.01){float y=dot(G,vec3(21.,17.,19.)),w=fwidth(F.x);fib=(su(vec2(F.x*48.,y*.8))-.5)*(1.-smoothstep(.25,.7,w*48.))+(su(vec2(F.x*120.+7.,y*1.5))-.5)*.7*(1.-smoothstep(.25,.7,w*120.));fib*=bl*(1.-te*.6);}':''}
+vec3 b=mix(vec3(.43,.455,.50),vec3(.66,.685,.72),te*.75);if(D.y<2.5)b=D.y<.5?vec3(.27,.30,.35):D.y<1.5?vec3(.60,.625,.665):vec3(.52,.545,.59);
+float q=pow(L,.72);vec3 c=mix(vec3(.60,.030,.030),vec3(.70,.22,.19),te*.6);b=mix(b,b*vec3(1.02,.74,.68),min(1.,L*3.));b=mix(b,c,q*(1.-.2*te));b=mix(b,vec3(.34,.58,.96),F.y*(1.-min(1.,L*3.))*.62);b*=1.+fib*.44;
+vec3 l1=normalize(vec3(-.55,.72,.50));float w1=dot(n,l1),d1=max(w1*.88+.12,0.),d2=max(dot(n,normalize(vec3(.85,.05,.30))),0.),r=pow(1.-max(n.z,0.),2.8),pod=max(-n.y,0.);
+vec3 am=mix(vec3(.17,.20,.28),vec3(.36,.40,.48),n.y*.5+.5);vec3 li=am+vec3(1.10,1.05,.98)*d1*d1*1.05+vec3(.26,.38,.60)*d2*.5+vec3(.20)*max(n.z,0.);
+/* sjena u udubinama: crvena ide u tamnu, ne u crnu */
+float s=mix(.14,1.,pow(ao,1.5))*(1.-.22*pod);vec3 o=b*li*mix(vec3(s),vec3(pow(s,.72),s,s),q);
+o+=vec3(.34,.55,1.)*r*.34*ao*(.5+.5*max(dot(n,normalize(vec3(.1,.5,-1.)))+.6,0.))*(1.-.45*q);
+float sp=max(dot(n,normalize(l1+vec3(0.,0.,1.))),0.);o+=mix(vec3(.9,.95,1.),vec3(1.,.72,.64),q)*(pow(sp,22.)*.13+pow(sp,70.)*.10)*ao*(1.+te*.6)*(1.+fib*1.5);o*=1.+F.y*.10;
+o=mix(o/(1.+max(max(o.r,o.g),o.b)*.22)*1.16,(1.-exp(-o*vec3(1.22,1.1,1.1)))*1.06,q);gl_FragColor=vec4(pow(o,vec3(.88)),1.);}`;
   /* jedno platno s jednim tijelom */
   function platno(){
     const cv = h('canvas',{}), gl = cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true}); if (!gl) throw Error('webgl'); let pr, L = {}, d = null, n = 0;
     const iv = !!gl.getExtension('OES_standard_derivatives'), sh = (t,x) => { const s = gl.createShader(t); gl.shaderSource(s,x); gl.compileShader(s); if (!gl.getShaderParameter(s,gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(s)); return s };
-    const slozi = () => { pr = gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS(iv))); gl.linkProgram(pr); gl.useProgram(pr); for (const x of ['o','k','b','r','lv','fv','pik']) L[x] = gl.getUniformLocation(pr,x); gl.enable(gl.DEPTH_TEST) };
+    const slozi = () => { pr = gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS(iv))); gl.linkProgram(pr); gl.useProgram(pr); for (const x of ['o','k','b','r','lv','fv','pik','bl']) L[x] = gl.getUniformLocation(pr,x); gl.enable(gl.DEPTH_TEST) };
     const tijelo = x => { d = x; n = x.I.length; gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,x.v,gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,x.I,gl.STATIC_DRAW);
       for (const [a,c,t,o] of [['p',3,gl.UNSIGNED_SHORT,0],['n',3,gl.BYTE,8],['w',3,gl.UNSIGNED_BYTE,12]]){ const i = gl.getAttribLocation(pr,a); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,c,t,false,16,o) } const i = gl.getAttribLocation(pr,'u'); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,1,gl.UNSIGNED_SHORT,true,16,6); gl.uniform4f(L.o,...x.lo,x.m) };
     slozi();
     const crtaj = (s,pik) => { const q = Math.min(2.5,devicePixelRatio||1), w = Math.round(s.W*q), v = Math.round(s.H*q); if (cv.width!==w || cv.height!==v){ cv.width = w; cv.height = v } gl.viewport(0,0,w,v); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.uniform4f(L.k,2*s.m/s.W,2*s.m/s.H,0,1-2*s.cy/s.H); gl.uniform3f(L.b,s.y,0,0); gl.uniform2f(L.r,Math.cos(s.kut),Math.sin(s.kut)); gl.uniform1fv(L.lv,s.lv); gl.uniform1fv(L.fv,s.fv); gl.uniform1f(L.pik,pik?1:0); gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0) };
+      gl.uniform4f(L.k,2*s.m/s.W,2*s.m/s.H,0,1-2*s.cy/s.H); gl.uniform3f(L.b,s.y,0,0); gl.uniform2f(L.r,Math.cos(s.kut),Math.sin(s.kut)); gl.uniform1fv(L.lv,s.lv); gl.uniform1fv(L.fv,s.fv); gl.uniform1f(L.pik,pik?1:0); gl.uniform1f(L.bl,Math.max(0,Math.min(1,(s.m-330)/130))); gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0) };
     /* koji je mišić pod prstom: najbliži u malom krugu oko dodira */
     const pod = (s,x,y) => { crtaj(s,true); const q = cv.width/s.W, R = Math.round(11*q), D_ = 2*R+1, p = new Uint8Array(D_*D_*4); gl.readPixels(Math.round(x*q)-R,cv.height-Math.round(y*q)-R,D_,D_,gl.RGBA,gl.UNSIGNED_BYTE,p); crtaj(s); let naj = 0, u = 1e9; for (let j=0;j<D_;j++) for (let i=0;i<D_;i++){ const c = (j*D_+i)*4, k = p[c], r = (i-R)**2+(j-R)**2; if (p[c+3]===255 && k>0 && k<12 && r<u && r<=R*R){ u = r; naj = k } } return KOD[naj] };
     /* kad je tijelo ukoso: gdje se koji mišić stvarno vidi (sredina vidljivog dijela) */
