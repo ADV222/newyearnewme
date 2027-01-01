@@ -25,7 +25,24 @@ kv:'Čučanj sa šipkom;Prednji čučanj;Potisak nogama;Nožna ekstenzija;Bugars
 lo:'Rumunjsko mrtvo dizanje;Ležeći nožni pregib;Sjedeći nožni pregib;Mrtvo dizanje ispruženih nogu;Good morning;Nordijski pregib;Rumunjsko mrtvo dizanje s bučicama;Mrtvo dizanje na jednoj nozi;Stojeći nožni pregib;Nožni pregib na lopti;Glute-ham raise;Kettlebell zamah;Klizni nožni pregib;Provlačenje sajle kroz noge;Mrtvo dizanje na trap šipki',
 gl:'Hip thrust;Glute bridge;Sumo mrtvo dizanje;Kickback na sajli za stražnjicu;Abdukcija na spravi;Glute bridge na jednoj nozi;Hip thrust na spravi;Kosi iskorak unatrag;Hodanje s gumom u stranu;Abdukcija na sajli;Frog pumps;Podizanje noge u uporu;Sumo čučanj;Školjka s gumom;Hiperekstenzija za stražnjicu',
 li:'Podizanje na prste stojeći;Podizanje na prste sjedeći;Podizanje na prste na nožnoj preši;Podizanje na prste na jednoj nozi;Donkey podizanje na prste;Podizanje na prste na Smith spravi;Podizanje na prste s bučicama;Podizanje na prste na stepenici;Podizanje na prste na hack spravi;Preskakanje užeta;Podizanje prednjeg dijela stopala;Hodanje na prstima;Podizanje na prste sa šipkom;Poskoci na prstima;Podizanje na prste s izdržajem'};
-const EXS = Object.entries(EXSRC).flatMap(([m,s])=>s.split(';').map(n=>({n,m})));
+/* koji mišići još rade u svakoj vježbi, istim redom kao gore: još glavni|pomažu|blago. Crveno boje samo glavni. Uspoređeno s otvorenom bazom free-exercise-db */
+const EXPSRC = {
+pr:'|tc raf;|raf tc;|tc raf;|raf tc;|tc raf|tb;||raf;||raf;|tc raf;|tc raf;||raf;|tc|raf;|raf;|lel|tc;|raf tc|tb;|tc raf',
+le:'gl lo|kv po let|tb;|bi|po rab;|bi|po rab;|bi rab|po lo;|bi rab|po;|bi rab|po;|bi rab|po lo;|bi|po;||tc rab;|bi rab|po;|bi|po rab;|bi rab|po;|po;|gl lo;|bi rab|po',
+ra:'|tc|let pr;|tc|let pr;||let;||let;||pr;||let;|let|bi;|tc|let pr;|tc|let pr;||let;|let|bi po;||let;||pr;|tc pr|tb;|tc|pr',
+bi:'||po;||po;|po;||po;||po;||po;||po;||po;||po;|po;|po;||po;||po;|po;||po',
+tc:';;;|pr raf;|pr raf;;;|raf|pr;|pr raf|tb;;;;|pr|raf;;',
+po:';;|let|tb;||lel;;|bi;;;;;||lel;;;|let|tb;||let',
+tb:';;||kv;;;;||lel;||kv;||kv;||kv;;||kv;;;||kv raf',
+kv:'|gl|lo led;|gl|lo led;|gl|lo;;gl||lo;|gl|lo;|gl|lo;|gl|lo;|gl|lo;|gl|lo;|gl|lo;|gl|lo;;||gl;|gl|lo',
+lo:'|gl|led po;||li;||li;|gl led|po;|gl led;||gl li;|gl|led po;|gl|led;||li;|gl|li;|gl|li led;|gl|led raf;|gl|li;gl||led;gl kv|let|po led',
+gl:'|lo|kv;|lo;lo|kv|led po;||lo;;|lo;|lo;|kv|lo;;;;||lo;kv||lo;;|lo|led',
+li:';;;;;;;;;||kv;;;;||kv;'};
+const EXS = Object.entries(EXSRC).flatMap(([m,s])=>{ const u = EXPSRC[m].split(';'); return s.split(';').map((n,i)=>{ const [g,p,b] = (u[i]||'').split('|').map(x=>x?x.split(' '):[]); return {n,m,gl:[m,...g],po:p||[],bl:b||[]} }) });
+/* dio mišića: skupina, naziv, oblik glagola */
+const DIO = {pr:['pr','prsa','su','radila'],le:['le','leđa','su','radila'],ra:['ra','ramena','su','radila'],bi:['bi','biceps','je','radio'],tc:['tc','triceps','je','radio'],po:['po','podlaktice','su','radile'],tb:['tb','trbuh','je','radio'],kv:['kv','kvadriceps','je','radio'],lo:['lo','stražnja loža','je','radila'],gl:['gl','stražnjica','je','radila'],li:['li','listovi','su','radili'],
+raf:['ra','prednji dio ramena','je','radio'],rab:['ra','stražnji dio ramena','je','radio'],let:['le','trapez','je','radio'],led:['le','donji dio leđa','je','radio'],lel:['le','široki leđni mišić','je','radio']};
+const exInfo = e => EXS.find(x=>x.n===e.n) || {gl:e.m?[e.m]:[],po:[],bl:[]};
 const FOODSRC = {
 'Meso':`Piletina, prsa: sirova=120/kuhana=150/na žaru=165/pečena s uljem=190/pohana=260
 Piletina, batak i zabatak: kuhana=185/pečena bez kože=180/pečena s kožom=230/pohana=290

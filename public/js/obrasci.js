@@ -25,7 +25,7 @@ function form(title, fields, onSave, o={}){
   const f = h('form',{noValidate:true,oninput:touch,onchange:()=>{ touch(); if (o.check) showWarn() },onsubmit:ev=>{ ev.preventDefault();
     if (o.check){ const w = showWarn(); if (w && w!==ack){ ack = w; sub.textContent = 'Svejedno spremi'; return } }
     const msg = onSave(read()); if (msg) err.textContent = msg; else { delete drafts[key]; if (cur===me && f.isConnected) dlg.close() } }},
-    h('h2',{textContent:title}), dr && h('div',{className:'sp'}, mute('Nastavljaš gdje si stao.'), btn('Ispočetka',()=>{ delete drafts[key]; isAdd(me) && me[0]!=='wtask' ? open('pick') : open(...me) })), o.note && mute(o.note), ...els, o.info && info, o.extra, err, h('div',{className:'row'}, sub, btn('Odustani',()=>{ delete drafts[key]; dlg.close() })));
+    h('h2',{textContent:title}), dr && h('div',{className:'sp'}, mute('Nastavljaš gdje si stao.'), btn('Ispočetka',()=>{ delete drafts[key]; isAdd(me) && me[0]!=='wtask' ? open('pick') : open(...me) })), o.note && mute(o.note), ...els, o.info && info, o.extra, err, h('div',{className:'row'}, sub, btn(o.odustani||'Odustani',()=>{ delete drafts[key]; dlg.close() })));
   if (inp.title && !Array.isArray(inp.title)) for (const k in inp) if (inp[k].onTitle){ const go = () => inp[k].onTitle(inp.title.value||''); inp.title.addEventListener('input',go); go() }
   refresh(); dlg.replaceChildren(f); if (!dlg.open) dlg.showModal(); f.querySelectorAll('.rast').forEach(rasti);
 }

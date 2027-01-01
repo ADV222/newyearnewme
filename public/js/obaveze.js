@@ -40,6 +40,7 @@ function obAll(root){
     const l = kind(k).filter(i=>!i.cancelled && !(k==='task'&&(i.doneOn||!i.date)) && !(k==='event'&&i.date<t) && !(k==='daily'&&i.date&&i.date<t)).sort((a,b)=>((a.date||'')+(a.time||''))<((b.date||'')+(b.time||''))?-1:1); if (!l.length) continue; any = true;
     root.append(sec(n, h('div',{className:'card',style:'gap:0'}, ...l.map(i=>h('div',{className:'it tap '+catOf(i),onclick:()=>edit(i)}, h('i',{className:'dot'}), h('div',{className:'grow'}, h('b',{textContent:i.title}), h('div',{className:'mute',textContent:k==='daily'?(i.date?short(i.date):'svaki dan'):[k==='routine'?daysTxt(i.days):short(i.date),i.time&&'u '+i.time,mins(i.dur),FLEX[flexOf(i)].toLowerCase()].filter(Boolean).join(' · ')})), ibtn('r','Uredi: '+i.title,()=>{}))))));
   }
+  const rz = razBox(); if (rz) root.append(rz);
   if (!any) root.append(h('div',{className:'card'}, h('p',{textContent:'Još ništa nije upisano.'}), h('div',{}, btn('Dodaj prvu obavezu',()=>open('pick'),'p'))));
 }
 

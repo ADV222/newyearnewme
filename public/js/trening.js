@@ -11,6 +11,7 @@ function krug(d, sve, prvi){
 }
 setInterval(()=>{ const e = $('sat24'), c = new Date(), t = fmt(c.getHours()*60+c.getMinutes()); if (e && e.textContent!==t) e.textContent = t },2000);
 function renderHome(root){
+  pitajJucer();
   const t = today(), d = dayData(t), hr = new Date().getHours(), left = d.rows.filter(r=>r.e>d.start || r.auto), wk = wakeKey(), lock = locked(), full = root;
   const g = hr>=4&&hr<11?'Dobro jutro':hr>=11&&hr<18?'Dobar dan':'Dobra večer', free = Math.max(0,d.end-d.start-left.reduce((a,r)=>a+r.e+r.t-Math.max(r.s,d.start),0));
   const inj = kind('injury').filter(i=>!i.healed), clashN = left.filter((r,n)=>n && left[n-1].e+left[n-1].t>r.s).length, bad = window.racun && !window.racun.state.ok && window.racun.state.text;
@@ -101,6 +102,7 @@ function trDay(full){
   root.append(sec('Jesi li trenirao?', ...list.flatMap(i=>{ const r = rows.find(r=>r.i.id===i.id), alt = rdy(t,i.id)?.alt, x = alt || exList(i.it);
     return [injAsk(i), h('div',{className:'card tr'+(i.done?' done':'')}, h('div',{}, h('b',{textContent:i.it.title+(alt?' (zamjena zbog ozljede)':''),style:'font-size:20px'}), h('div',{className:'mute',textContent:i.done?'odrađeno':r?`u ${fmt(r.s)}, spreman oko ${fmt(r.e+r.t)}`:'danas nema slobodnog mjesta'})),
       !alt && actOf(i.it)!=='gym' && h('p',{textContent:`${ACT_[actOf(i.it)][1]}, oko ${Math.round(perH(actOf(i.it),i.it.kcalh)*i.it.dur/60)} kcal`}),
+      !i.done && (alt||actOf(i.it)==='gym') && (()=>{ const q = pomocZa(alt?{exs:alt}:i.it,t); return q && h('div',{className:'dot2'}, ...q.l.map(y=>h('p',{textContent:y})), h('p',{className:'mute',textContent:q.kraj})) })(),
       (alt||actOf(i.it)==='gym') && x.length>0 && h('div',{}, ...x.map(e=>h('div',{className:'sp',style:'padding:5px 0'}, h('span',{textContent:e.n}), h('span',{className:'num wr',textContent:setTxt(e)})))),
       !i.done && h('div',{className:'row'}, btn(L?.plan===i.id?'Nastavi trening':'Pokreni trening',()=>L?.plan===i.id?go('live'):startLive({plan:i.id,key:t}),'p'), btn('Odradio sam',()=>open('log',{plan:i.id,key:t})), btn('Nisam',()=>open('skip',{plan:i.id,key:t})), alt && btn('Vrati izvorni',()=>setRdy(t,i.id,null))))] }),
     !list.length && mute('Za danas nema treninga u rasporedu.'), h('div',{className:'row'}, btn('Pokreni bez plana',()=>startLive({key:t})), btn('Upiši neplanirani trening',()=>open('log',{key:t})))));

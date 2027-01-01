@@ -28,7 +28,7 @@ function clMonth(root,key){
   root.append(clHead(MONN[f.getMonth()]+' '+f.getFullYear()+'.',()=>move(-1),()=>move(1),'mjesec'), h('div',{className:'two col'}, h('div',{className:'col',style:'gap:14px'}, h('div',{className:'card',style:'padding:12px 8px'}, g)), agenda(key)));
 }
 function agRow(i,s,e,past){
-  return h('div',{className:'mini tap '+i.cat+(i.done?' done':''),onclick:()=>open('info',{id:i.id,key:i.key,s,e})}, h('span',{className:'num',textContent:s!=null?fmt(s):'–'}), h('i'), h('div',{}, h('b',{textContent:i.it.title}), h('span',{className:'mute',textContent:[mins(i.dur),i.done?'obavljeno':past?'nije označeno kao obavljeno':'',!i.done&&!past?FLEX[i.flex].toLowerCase():''].filter(Boolean).join(' · ')})));
+  return h('div',{className:'mini tap '+i.cat+(i.done?' done':''),onclick:()=>open('info',{id:i.id,key:i.key,s,e})}, h('span',{className:'num',textContent:s!=null?fmt(s):'–'}), h('i'), h('div',{}, h('b',{textContent:i.it.title}), h('span',{className:'mute',textContent:[mins(i.dur),i.done?'obavljeno':past?(items['raz-'+i.key+'-'+i.id] ? 'nije odrađeno: '+items['raz-'+i.key+'-'+i.id].why : 'nije označeno kao obavljeno'):'',!i.done&&!past?FLEX[i.flex].toLowerCase():''].filter(Boolean).join(' · ')})));
 }
 function agList(k){
   const past = k<today(); if (past) return dayItems(k).filter(i=>inF(i.cat)).sort((a,b)=>(a.s??1e4)-(b.s??1e4)).map(i=>agRow(i,i.s,i.s!=null?i.s+i.dur:null,true));
@@ -36,8 +36,9 @@ function agList(k){
 }
 function agenda(key){
   const o = Math.round((D(key)-D(today()))/864e5), l = agList(key), log = real().filter(x=>x.date===key), kc = kind('kcal').filter(x=>x.date===key), sum = t => kc.filter(x=>x.type===t).reduce((a,x)=>a+x.kcal,0), sp = slept(key), su = kind('suplog').filter(x=>x.date===key), dl = o<=0 ? dailies(key) : [];
-  const wdue = wtasks().filter(x=>!x.doneOn&&x.due===key).map(x=>x.title), pdue = projs().filter(x=>x.st!=='done'&&x.due===key).map(x=>'projekt '+x.title);
-  const facts = [(wdue.length||pdue.length)&&'Rok za: '+[...pdue,...wdue].join(', '), sp!=null&&'Spavanje: '+mins(sp), ...log.map(x=>`Trening: ${x.title}, ${mins(x.dur)}${x.exs?.length?', serija: '+sumS(x.exs):''}`), sum('in')>0&&'Uneseno: '+sum('in')+' kcal', sum('out')>0&&'Potrošeno na treningu: '+sum('out')+' kcal', su.length&&'Suplementi: '+[...new Set(su.map(x=>x.title))].join(', '), dl.length&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[key]).length} od ${dl.length}`].filter(Boolean);
+  const l0 = new Set(dayItems(key).map(i=>i.id)), wdue = wtasks().filter(x=>!x.doneOn&&x.due===key).map(x=>x.title), pdue = projs().filter(x=>x.st!=='done'&&x.due===key).map(x=>'projekt '+x.title);
+  const raz = razlozi().filter(x=>x.date===key && !l0.has(x.item)).map(x=>`Nije odrađeno: ${x.title} (${x.why})${x.to?', prebačeno na '+short(x.to):''}`);
+  const facts = [...raz, (wdue.length||pdue.length)&&'Rok za: '+[...pdue,...wdue].join(', '), sp!=null&&'Spavanje: '+mins(sp), ...log.map(x=>`Trening: ${x.title}, ${mins(x.dur)}${x.exs?.length?', serija: '+sumS(x.exs):''}`), sum('in')>0&&'Uneseno: '+sum('in')+' kcal', sum('out')>0&&'Potrošeno na treningu: '+sum('out')+' kcal', su.length&&'Suplementi: '+[...new Set(su.map(x=>x.title))].join(', '), dl.length&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[key]).length} od ${dl.length}`].filter(Boolean);
   return h('section',{}, h('div',{className:'sp'}, h('div',{}, h('h2',{textContent:Math.abs(o)<2?dayName(key,o):DAYL[D(key).getDay()]}), mute(long(key))), btn('Cijeli raspored',()=>{ V.view = 'dan'; go('ob') })),
     h('div',{className:'card',style:'gap:0'}, ...(l.length?l:[mute(V.cf==='sve'?'Ništa nije upisano za ovaj dan.':'Nema ničega iz te kategorije.')])), h('div',{className:'row'}, btn('Dodaj u ovaj dan',()=>openAdd())),
     V.cf==='sve' && facts.length>0 && h('div',{className:'card',style:'gap:6px'}, h('b',{textContent:o>0?'Važno':'Zabilježeno'}), ...facts.map(x=>h('p',{textContent:x}))));

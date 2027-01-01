@@ -217,3 +217,5 @@ main:is(.ud,.ul)>.glava,main:is(.ud,.ul)>.work>.wmain>.glava{animation:pojava .2
 .izvor{font-size:13px}.izvor a{color:inherit}
 /* kutija s danima stoji ispod stopala */
 .opor>div:last-child:not(.uz){margin-top:8px}.poz:not(.uz,.liv){-webkit-mask-image:none;mask-image:none}
+.dot2{font-size:15px;line-height:1.4;padding:10px 14px;border-radius:16px;background:#bed7f514;display:grid;gap:4px}.dot2 p{margin:0;font-size:inherit}
+.mis p.dot2{margin:0}

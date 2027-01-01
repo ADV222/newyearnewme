@@ -1,4 +1,6 @@
 /* ---- vježbe ---- */
+/* „Prsa, pomažu prednji dio ramena i triceps“ */
+const misOpis = e => { const x = exInfo(e), i = l => l.length<2?l.join(''):l.slice(0,-1).join(', ')+' i '+l[l.length-1], g = i(x.gl.map(m=>DIO[m][1])); return g && g[0].toUpperCase()+g.slice(1)+(x.po.length?`, ${x.po.length>1||DIO[x.po[0]][2]==='su'?'pomažu':'pomaže'} ${i(x.po.map(m=>DIO[m][1]))}`:'') };
 const setsOf = e => e.sets || Array.from({length:Math.min(20,Math.max(1,+e.s||1))},()=>({r:String(e.r||''),kg:String(e.kg||'')}));
 const kgT = k => String(k).replace('.',',');
 function setTxt(e){ const s = setsOf(e).filter(x=>x.r||x.kg); if (!s.length) return '';
@@ -21,7 +23,7 @@ function exField(init, touch, isLog){
     const l = lastEx(e.n), box = h('div',{className:'card exr'}), at = n => l.sets[Math.min(n,l.sets.length-1)].kg, hasKg = l && l.sets.some(x=>x.kg);
     const bump = d => { const any = e.sets.some((x,n)=>x.kg||at(n)); e.sets.forEach((x,n)=>{ if (any && !x.kg && !at(n)) return; const b = num(x.kg||(hasKg?at(n):0)||0); x.kg = String(Math.max(0,Math.round((b+d)*100)/100)) }); draw(); touch() };
     const draw = () => { const same = hasKg && e.sets.every((x,n)=>num(x.kg||0)===num(at(n)||0));
-      box.replaceChildren(h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{textContent:e.n}), h('div',{className:'mute',textContent:[musName(e.m),isLog&&e.plan&&'plan '+e.plan].filter(Boolean).join(' · ')})), ibtn('x','Makni: '+e.n,()=>{ list.splice(i,1); drawRows(); drawRes(); touch() })),
+      box.replaceChildren(h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{textContent:e.n}), h('div',{className:'mute',textContent:[misOpis(e),isLog&&e.plan&&'plan '+e.plan].filter(Boolean).join(' · ')})), ibtn('x','Makni: '+e.n,()=>{ list.splice(i,1); drawRows(); drawRes(); touch() })),
         l ? h('div',{className:'sug'}, h('p',{textContent:`Prošli put (${short(l.date)}): ${setTxt(l)}`}), hasKg && h('div',{className:'row'}, same ? h('span',{className:'num okk',textContent:'Ista kilaža'}) : btn('Može',()=>{ e.sets.forEach((x,n)=>x.kg = String(at(n)||'')); draw(); touch() },'p'), btn('−2,5 kg',()=>bump(-2.5)), btn('+2,5 kg',()=>bump(2.5)))) : '',
         h('div',{className:'sets mute'}, h('span',{textContent:'Serija'}), h('span',{textContent:'Ponavljanja'}), h('span',{textContent:'kg'}), h('span')),
         ...e.sets.map((x,n)=>{ const f = (k,lab)=>h('input',{type:'text',inputMode:k==='r'?'text':'decimal',autocomplete:'off',value:kgT(x[k]||''),placeholder:k==='kg'&&hasKg?kgT(at(n)||''):'',ariaLabel:`${e.n}, serija ${n+1}, ${lab}`,oninput:q=>{ x[k] = q.target.value.trim(); touch() }});
