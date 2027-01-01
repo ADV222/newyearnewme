@@ -30,7 +30,7 @@ function modelSlika(naKlik){
     el.style.transform = t; pripremi() }};
 }
 const MW = 357, MH = 535;
-const sirina = () => Math.min(390,innerWidth);
+const sirina = () => innerWidth>=1700 ? 480 : Math.min(390,innerWidth);
 const poravnaj = (fy,cy,m) => `translate(${sirina()/2-.5*MW*m}px,${cy-fy*MH*m}px) scale(${m})`;
 
 /* koji se mišići oporavljaju danas (n=0) ili za n dana, računajući i planirane treninge */
@@ -84,7 +84,7 @@ function oporavakBox(){
       poz.addEventListener('pointerup',kraj); poz.addEventListener('pointercancel',kraj); poz.addEventListener('click',e=>{ if (gutaj){ e.stopPropagation(); e.preventDefault() } },true) }
     OP.crtaj = (pokret,kasni=.1) => {
       const s = spol(), v = V.ts, op = oporavak(V.td), W = sirina(), q = innerWidth<900?.9:1, f = V.tf, x = f && SIDRA[s+v][glavni(f,v,s)];
-      const vis = OP.vis = poz.clientHeight || OP.vis || (innerWidth<900?455:560), dolje = y => y>200 ? y-505+Math.min(505,vis) : y; lin.setAttribute('viewBox',`0 0 ${W} ${vis}`); kart.style.marginTop = f ? (innerWidth<900?309:364)-vis+'px' : ''; m.crtaj({v,vis,kad:f?{k:f,m:ZUM[f],cy:innerWidth<900?176:210}:null,spreman:()=>OP.crtaj(true,.9),jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});
+      const vis = OP.vis = poz.clientHeight || OP.vis || (innerWidth<900?455:560), mj = innerWidth<900 ? 1 : Math.max(1,vis/560), dolje = y => mj>1 ? y*mj : y>200 ? y-505+Math.min(505,vis) : y; lin.setAttribute('viewBox',`0 0 ${W} ${vis}`); kart.style.marginTop = f ? (innerWidth<900?309:364*mj)-vis+'px' : ''; m.crtaj({v,vis,kad:f?{k:f,m:ZUM[f],cy:innerWidth<900?176:210*mj}:null,spreman:()=>OP.crtaj(true,.9),jak:Object.fromEntries(Object.entries(op).map(([k,o])=>[k,o.j])),fok:f,t:x ? poravnaj(x[1],innerWidth<900?170:205,1.62) : `translate(${W/2-MW/2*q}px,8px) scale(${q})`});
       poz.classList.toggle('uz',!!f); const kosi = m.kosi?.(), vid = kosi && !f ? m.vidljivo() : {}, dio = f || m.pravi?.() && !m.tocka('pr') && !m.tocka('le') ? [] : kosi ? mjesta(Object.keys(op).map(k=>[k,vid[k],op[k].j]).filter(x=>x[1]),W) : Object.entries(MJ[v]).filter(([k])=>op[k]);
       lin.replaceChildren(...dio.flatMap(([k,[st,top]])=>{ const a = SIDRA[s+v][glavni(k,v,s)], t3 = vid[k] || m.tocka?.(k,st); if (!a && !t3) return []; const X = t3 ? t3.X : W/2+(st==='R'?1:-1)*(a[0]-.5)*MW*q, Y = t3 ? t3.Y : 8+a[1]*MH*q, ux = Math.max(98,34+MUS[k][0].length*7.6), lx = st==='R'?W-ux:ux, ly = dolje(top)+22; return [se('path',{d:`M${lx} ${ly}L${lx+(st==='R'?-10:10)} ${ly}L${X} ${Y}`}),se('circle',{cx:X,cy:Y,r:3.5})] }));
       nat.replaceChildren(...dio.map(([k,[st,top]])=>h('button',{type:'button',className:'nat '+(st==='R'?'de':'li'),style:`top:${dolje(top)}px`,onclick:()=>OP.klik(k)}, h('b',{textContent:MUS[k][0]}), h('span',{textContent:'još '+op[k].jos+' h'}))));

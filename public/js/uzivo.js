@@ -68,7 +68,7 @@ const liveAdd = () => form('Dodaj vježbe',[{name:'exs',type:'node',value:[],mak
 /* ---- početak treninga ----
    Današnji planirani trening kreće odmah; ako ga nema, biraš spremljeni ili slobodni. */
 const danasTr = () => dayItems(today()).filter(i=>i.cat==='tr' && !i.done);
-function zapocni(pid){ if (L) return go('live'); const t = today(), l = danasTr(); if (!pid && l.length!==1) return open('pokreni'); const id = pid||l[0].id, i = l.find(x=>x.id===id);
+function zapocni(pid){ if (L) return go('live'); const t = today(), l = danasTr(); if (!pid && l.length!==1) return open('pokreni'); const id = pid||l[0].id, i = l.find(x=>x.id===id) || items[id] && {it:items[id],id,key:t,done:false};
   /* kod prijavljene ozljede prvo pita jesi li dobro */
   const a = rdy(t,id), q = i && !(a?.ok==='da'||a?.alt) && injAsk(i);
   if (q){ q.className = 'pick'; q.addEventListener('click',e=>{ if (!e.target.closest('button')) return; setTimeout(()=>{ if (!q.isConnected) return; $('dlg').close(); zapocni(id) }) }); $('dlg').replaceChildren(q); if (!$('dlg').open) $('dlg').showModal(); return }
