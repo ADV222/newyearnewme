@@ -42,9 +42,9 @@ function pisanje(k){
   const dod = h('button',{type:'button',className:'fdod',ariaLabel:'Dodaj fotografije',onclick:()=>ul.click()}, svg('plus'), h('span',{textContent:'Fotografija'}));
   const crtajF = () => fr.replaceChildren(...z.foto.map((id,i)=>{ const b = h('button',{type:'button',className:'fsl',ariaLabel:`Fotografija ${i+1}, otvori`,onclick:()=>velika(id,()=>{ z.foto = z.foto.filter(x=>x!==id); FOTO.brisi(id); crtajF(); spremi(true) })}); FOTO.url(id).then(u=>{ b.style.backgroundImage = `url(${u})` }).catch(()=>{ b.textContent = 'Nema veze' }); return b }), z.foto.length<12 && dod, ul); crtajF();
   const fakti = tajDan(k);
-  box.append(...[h('div',{className:'sp'}, h('span',{className:'lab',textContent:k===today()?'Kako ti je prošao dan?':'Kakav je bio dan?'}), oc), red, polje('tekst','Piši što god želiš','dug'), fr,
+  box.append(...[polje('tekst','Piši što god želiš','dug'), fr,
     h('details',{className:'dpit',open:PITANJA.some(([p])=>z[p])}, h('summary',{textContent:'Ne znaš odakle početi?'}), h('div',{style:'display:grid;gap:10px;margin-top:12px'}, ...PITANJA.map(([p,n])=>h('label',{},n,polje(p,'','kra'))))),
-    rs, fakti.length>0 && h('div',{className:'dot2'}, ...fakti.map(x=>h('p',{textContent:x}))), h('div',{className:'sp'}, st, !dnPrazan(dnev(k)) && btn('Obriši zapis',arm(()=>{ clearTimeout(tm); dnCeka = null; for (const id of z.foto) FOTO.brisi(id); remove(z.id) })))].filter(Boolean));
+    fakti.length>0 && h('div',{className:'dot2'}, ...fakti.map(x=>h('p',{textContent:x}))), h('div',{className:'sp'}, h('span',{className:'lab',textContent:k===today()?'Kako ti je prošao dan?':'Kakav je bio dan?'}), oc), red, rs, h('div',{className:'sp'}, st, !dnPrazan(dnev(k)) && btn('Obriši zapis',arm(()=>{ clearTimeout(tm); dnCeka = null; for (const id of z.foto) FOTO.brisi(id); remove(z.id) })))].filter(Boolean));
   return box;
 }
 function velika(id,brisi){ const i = h('img',{alt:'Fotografija iz dnevnika',className:'fvel'}); FOTO.url(id).then(u=>{ i.src = u }); $('dlg').replaceChildren(h('div',{className:'pick'}, i, h('div',{className:'row nw'}, btn('Zatvori',()=>$('dlg').close(),'p'), btn('Obriši fotografiju',arm(()=>{ $('dlg').close(); brisi() }))))); if (!$('dlg').open) $('dlg').showModal() }
