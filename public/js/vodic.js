@@ -10,7 +10,8 @@ function primjeri(){
   st(ob({kind:'event',title:'Ručak kod bake',date:t,time:'13:30',dur:60,flex:'no',...(sad>870?{done:{[t]:true}}:{})})); st(ob({kind:'event',title:'Kino s ekipom',date:t,time:vr(180),dur:sad<960?120:90,flex:'maybe'}));
   st(ob({kind:'task',title:'Platiti račune',date:t,time:'',dur:20,due:d(2),prio:1})); st(ob({kind:'task',title:'Odnijeti paket na poštu',date:t,time:'',dur:25,doneOn:t}));
   st(ob({kind:'event',title:'Zubar',date:d(1),time:'10:30',dur:45,flex:'no'})); st(ob({kind:'event',title:'Anin rođendan',date:d(4),time:'19:00',dur:180,flex:'no'})); st(ob({kind:'routine',title:'Pospremiti stan',days:[6],time:'11:00',dur:60}));
-  st({kind:'daily',title:'Popiti 2 l vode',done:{[d(-1)]:true,[t]:true}}); st({kind:'daily',title:'Pročitati 10 stranica',done:{[d(-1)]:true}});
+  { const pov = (n,f) => Object.fromEntries(Array.from({length:n},(_,i)=>[d(i-n),true]).filter((_,i)=>f(i)));
+    st({kind:'daily',title:'Popiti 2 l vode',since:d(-24),done:{...pov(24,i=>i>9||i%3===0),[t]:true}}); st({kind:'daily',title:'Pročitati 10 stranica',since:d(-16),hist:[{d:d(-9),od:'Pročitati 5 stranica',u:'Pročitati 10 stranica'}],done:pov(16,i=>i%4!==2)}) }
   st({id:'raz-'+d(-3)+'-primjer',kind:'razlog',date:d(-3),item:'primjer',title:'Trčanje',cat:'tr',why:'Nešto je uletjelo',to:d(-2)});
   /* trening: tri spremljena, zadnji tjedan u dnevniku */
   const tr = (title,dani,exs) => st({kind:'routine',cat:'tr',act:'gym',title,days:dani,time:vr(60),dur:60,min:60,flex:'maybe',prio:1,exs});
@@ -46,7 +47,7 @@ const KORACI = () => { const sir = wide(), dm = demoItems().length>0; return [
   {k:()=>{ V.cf = 'sve'; V.offset = 0; V.month = null; V.view = 'mjesec'; go('ob') },e:sir?'.mon':'.cblock',t:'Mjesec',x:'Točkice pokazuju dane na koje nešto imaš. Dodirni dan i ispod vidiš sve što je tad bilo ili slijedi.'},
   {k:()=>{ V.sub = 'danas'; V.log = null; V.tf = null; go('tr') },e:'.opor .poz',t:'Mišići koji se oporavljaju',x:'Crveni su još umorni od treninga. Zavrti tijelo prstom ili dodirni mišić da vidiš koliko mu još treba.'},
   {e:'.kreni',t:'Započni trening',x:'Pokreće današnji trening: mjeri vrijeme i odmor, pamti kilaže i daje savjete između serija.'},
-  {e:sir&&innerWidth>=1280?'.pros':'main>.seg',t:'Dnevnik, kalorije, san i ostalo',x:'Ovdje su prošli treninzi, hrana, suplementi, spavanje i ozljede.'},
+  {e:sir?'.pros':'main>.seg',t:'Dnevnik, kalorije, san i ostalo',x:'Ovdje su prošli treninzi, hrana, suplementi, spavanje i ozljede.'},
   {k:()=>{ V.wv = 'pregled'; V.wt = null; V.wp = null; go('ps') },e:innerWidth>=1100?'.side2':'.tabs2',t:'Posao',x:'Ciljevi, projekti i zadaci s rokovima. Zadatak možeš staviti u raspored i mjeriti koliko radiš na njemu.'},
   {k:()=>{ V.ko = 'dnevnik'; V.dn = today(); V.dnO = true; V.topic = null; V.lesson = null; go('ed') },e:'.dnp',t:'Osobni kutak: dnevnik',x:'Stisni Novi unos, ocijeni dan, zapiši kako je bilo i dodaj fotografije. Na kraju u krugu osjećaja odabereš kako se osjećaš.'},
   {k:()=>{ V.ko = 'uci'; V.topic = null; V.lesson = null; go('ed') },e:'.topics',t:'Osobni kutak: učenje',x:'Teme s lekcijama, tekstom i videom. Traka pokazuje koliko si prošao.'},

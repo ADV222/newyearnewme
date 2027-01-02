@@ -9,7 +9,7 @@ const dnevniZ = key => h('section',{}, h('div',{className:'sp'}, h('h2',{textCon
 /* Dan: samo popis obaveza, po satu */
 function obList(root){
   const t = today(), key = addDays(t,V.offset), o = V.offset, past = o<0, l = danStvari(key), idi = n => () => { V.offset += n; render(); scrollTo(0,0) };
-  const red = r => { const i = r.i, x = agRow(i,r.s,r.e,past,r.van?'ne stane u ovaj dan':''); if (o<=0){ const c = check(i.done,i.it.title,()=>toggle(i)); c.addEventListener('click',e=>e.stopPropagation()); x.append(c) } return x };
+  const red = r => { const i = r.i, x = agRow(i,r.s,r.e,past,r.van?'ne stigneš':''); if (o<=0){ const c = check(i.done,i.it.title,()=>toggle(i)); c.addEventListener('click',e=>e.stopPropagation()); x.append(c) } return x };
   root.append(h('div',{className:'sp'}, h('div',{}, h('h2',{textContent:dayName(key,o)}), mute(DAYL[D(key).getDay()]+', '+long(key))), h('div',{className:'row nw'}, o!==0 && btn('Danas',()=>openDay(t)), ibtn('l','Prethodni dan',idi(-1)), ibtn('r','Sljedeći dan',idi(1)))));
   const popis = l.length ? h('div',{className:'card dnl',style:'gap:0'}, ...l.map(red)) : h('div',{className:'card dnl'}, h('p',{textContent:o===0?'Danas nemaš nijednu obavezu.':'Ovaj dan je prazan.'}), h('div',{}, btn('Dodaj obavezu',()=>open('pick'),'p')));
   const dz = (wide() || dailies(key).length>0) && dnevniZ(key);
@@ -25,10 +25,23 @@ function obDay(root){
   const side = h('div',{className:'col'}, sec('Na što ide dan', h('div',{className:'split'}, ...Object.keys(CAT).map(c=>sum(c)>0 && h('i',{className:c,style:`width:${sum(c)/T*100}%`}))), h('div',{className:'legend'}, ...Object.keys(CAT).map(c=>h('span',{className:c}, h('i',{className:'dot'}), CAT[c]+' '+mins(sum(c)))), prep>0 && h('span',{textContent:'Spremanje '+mins(prep)}), h('span',{textContent:'Slobodno '+mins(free)}))),
     dnevniZ(key));
   const main = h('div',{className:'col'}, sec('Raspored', d.rows.length||d.done.some(i=>i.s!=null) ? timeline(d,key) : h('div',{className:'card'}, h('p',{textContent:d.done.length?'Sve iz rasporeda je obavljeno.':'Ovaj dan je prazan.'}), h('div',{}, btn('Dodaj obavezu',()=>open('pick'),'p')))),
-    d.out.length>0 && sec('Ne stane u ovaj dan', ...d.out.map(i=>line(i)), V.offset===0 && h('div',{className:'row'}, btn('Dogovori što s time',()=>startDeal(t,'manual',true)))),
+    d.out.length>0 && sec('Ne stigneš', ...d.out.map(i=>line(i)), V.offset===0 && h('div',{className:'row'}, btn('Dogovori što s time',()=>startDeal(t,'manual',true)))),
     d.done.length>0 && sec('Gotovo', h('div',{}, ...d.done.map(line))));
   const xl = innerWidth>=1700, mb = huge() && monthBlock(key,k=>{ V.month = k.slice(0,7); openDay(k) }); if (mb && !xl) side.prepend(mb);
   root.append(h('div',{className:'two col'+(xl?' x3':'')}, ...[main,side,xl&&mb]));
+}
+/* dnevni zadatak kroz vrijeme: od dana kad je prvi put zadan do danas */
+const dzOd = it => { const id = /^i[a-z0-9]{12}$/.test(it.id) ? parseInt(it.id.slice(1,9),36) : 0, k = Object.keys(it.done||{}).filter(x=>it.done[x]).sort()[0], t = today(), c = [it.since, id>17e11 && id<=Date.now() && iso(new Date(id)), k].filter(x=>x && x<=t).sort(); return c[0] || t };
+function dzPovijest(it){
+  const t = today(), tap = h('div',{className:'grow tap',onclick:()=>edit(it)}, h('b',{textContent:it.title})), red = ibtn('r','Uredi: '+it.title,()=>edit(it));
+  if (it.date) return h('div',{className:'card dzp'}, h('div',{className:'sp'}, h('div',{className:'grow'}, tap, mute('samo '+short(it.date))), red));
+  const od = dzOd(it), n = Math.round((D(t)-D(od))/864e5)+1, svi = Array.from({length:n},(_,i)=>addDays(od,i)), ok = k => !!it.done?.[k], ob = svi.filter(ok).length; let niz = 0; for (let i=n-1-(ok(t)?0:1);i>=0 && ok(svi[i]);i--) niz++;
+  const mj = [...new Set(svi.map(k=>k.slice(0,7)))], zad = svi.slice(-35);
+  return h('div',{className:'card dzp'}, h('div',{className:'sp'}, h('div',{className:'grow'}, tap, mute(`Zadano ${D(od).getDate()}. ${D(od).getMonth()+1}. ${D(od).getFullYear()}. · obavljeno ${ob} od ${n} dana${niz>1?` · niz ${niz} dana`:''}`)), red),
+    h('div',{className:'dzk',role:'img',ariaLabel:`Zadnjih ${zad.length} dana: obavljeno ${zad.filter(ok).length}`}, ...zad.map(k=>h('i',{className:(ok(k)?'ok':'')+(k===t?' sad':''),title:short(k)+': '+(ok(k)?'obavljeno':k===t?'još nije':'nije')}))),
+    h('div',{className:'sp mute'}, h('span',{textContent:short(zad[0])}), h('span',{textContent:'danas'})),
+    mj.length>1 && h('div',{className:'dzm'}, ...mj.slice(-6).map(m=>{ const l = svi.filter(k=>k.slice(0,7)===m), p = Math.round(l.filter(ok).length/l.length*100); return h('div',{}, h('span',{textContent:MONN[+m.slice(5)-1]}), h('span',{className:'meter'}, h('i',{style:`width:${p}%`})), h('span',{className:'num',textContent:p+' %'})) })),
+    it.hist?.length>0 && h('div',{className:'dot2'}, ...it.hist.slice(-5).reverse().map(x=>h('p',{textContent:`${short(x.d)}: „${x.od}“ je postalo „${x.u}“`}))));
 }
 const line = i => h('div',{className:'it '+i.cat+(i.done?' done':'')}, h('i',{className:'dot'}), h('div',{className:'grow tap',onclick:()=>open('info',{id:i.id,key:i.key})}, h('b',{textContent:i.it.title}), h('div',{className:'mute',textContent:mins(i.dur)})), check(i.done,i.it.title,()=>toggle(i)));
 function dots(key){ const c = new Set(dayItems(key).map(i=>i.cat)); return h('span',{className:'dots'}, ...Object.keys(CAT).filter(x=>c.has(x)).map(x=>h('i',{className:x}))) }
@@ -46,11 +59,12 @@ function timeline(d,key){
 }
 function obAll(root){
   const t = today(); let any = false;
-  for (const [k,n] of [['event','Termini'],['task','Zadaci'],['routine','Rutine i treninzi'],['daily','Dnevni zadaci']]){
-    const l = kind(k).filter(i=>!i.cancelled && !(k==='task'&&(i.doneOn||!i.date)) && !(k==='event'&&i.date<t) && !(k==='daily'&&i.date&&i.date<t)).sort((a,b)=>((a.date||'')+(a.time||''))<((b.date||'')+(b.time||''))?-1:1); if (!l.length) continue; any = true;
-    root.append(sec(n, h('div',{className:'card',style:'gap:0'}, ...l.map(i=>h('div',{className:'it tap '+catOf(i),onclick:()=>edit(i)}, h('i',{className:'dot'}), h('div',{className:'grow'}, h('b',{textContent:i.title}), h('div',{className:'mute',textContent:k==='daily'?(i.date?short(i.date):'svaki dan'):[k==='routine'?daysTxt(i.days):short(i.date),i.time&&'u '+i.time,mins(i.dur),FLEX[flexOf(i)].toLowerCase()].filter(Boolean).join(' · ')})), ibtn('r','Uredi: '+i.title,()=>{}))))));
+  for (const [k,n] of [['event','Termini'],['task','Zadaci'],['routine','Rutine']]){
+    const l = kind(k).filter(i=>!i.cancelled && !(k==='task'&&(i.doneOn||!i.date)) && !(k==='event'&&i.date<t)).sort((a,b)=>((a.date||'')+(a.time||''))<((b.date||'')+(b.time||''))?-1:1); if (!l.length) continue; any = true;
+    root.append(sec(n, h('div',{className:'card',style:'gap:0'}, ...l.map(i=>h('div',{className:'it tap '+catOf(i),onclick:()=>edit(i)}, h('i',{className:'dot'}), h('div',{className:'grow'}, h('b',{textContent:i.title}), h('div',{className:'mute',textContent:[k==='routine'?(catOf(i)==='tr'?'trening · ':'')+daysTxt(i.days):short(i.date),i.time&&'u '+i.time,mins(i.dur),FLEX[flexOf(i)].toLowerCase()].filter(Boolean).join(' · ')})), ibtn('r','Uredi: '+i.title,()=>{}))))));
   }
   const rz = razBox(); if (rz) root.append(rz);
+  const dz = kind('daily').filter(i=>!i.date||i.date>=t); if (dz.length){ any = true; root.append(h('section',{}, h('div',{className:'sp'}, h('h2',{textContent:'Dnevni zadaci'}), btn('Dodaj',()=>open('daily'))), ...dz.map(dzPovijest))) }
   if (!any) root.append(h('div',{className:'card'}, h('p',{textContent:'Još ništa nije upisano.'}), h('div',{}, btn('Dodaj prvu obavezu',()=>open('pick'),'p'))));
 }
 

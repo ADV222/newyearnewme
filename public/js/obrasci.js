@@ -115,7 +115,7 @@ function workForm(){
 function dailyForm(it={}){
   const key = addDays(today(),V.offset);
   form('Dnevni zadatak',[{name:'title',label:'Naziv',value:it.title}, {name:'rep',label:'Ponavljanje',options:[['all','Svaki dan'],['one','Samo '+short(it.date||key)]],value:it.date?'one':'all'}], v=>{
-    if (!v.title) return 'Upiši naziv.'; save({...it,kind:'daily',id:it.id||newId(),title:v.title,date:v.rep==='one'?(it.date||key):null}) }, {extra:delBtn(it.id)});
+    if (!v.title) return 'Upiši naziv.'; const promj = it.id && it.title!==v.title; save({...it,kind:'daily',id:it.id||newId(),title:v.title,since:it.since||(it.id?dzOd(it):today()),...(promj?{hist:[...(it.hist||[]),{d:today(),od:it.title,u:v.title}].slice(-20)}:{}),date:v.rep==='one'?(it.date||key):null}) }, {extra:delBtn(it.id)});
 }
 const moveForm = ({id,key}) => { const i = dayItems(key).find(x=>x.id===id); if (!i) return;
   form('Pomakni: '+i.it.title, [{name:'date',half:1,label:'Dan',type:'date',value:key},{name:'time',half:1,label:'Vrijeme',type:'time',value:i.s!=null?fmt(i.s):''}], v=>{

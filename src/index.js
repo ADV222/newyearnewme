@@ -2,6 +2,8 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const DAY = 864e5, SESSION = 90 * DAY, COOKIE = '__Host-mojdan';
+/* obavijesti idu samo na adrese poznatih preglednika */
+const PUSH = /^(fcm\.googleapis\.com|[\w-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)$/;
 const PHOTO_MAX = 9e5, PHOTO_ALL = 1e8;
 const enc = new TextEncoder();
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -95,6 +97,8 @@ export class UserData extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY, data TEXT, rev INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS docs_rev ON docs(rev);
       CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS pushes(endpoint TEXT PRIMARY KEY, t INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, data BLOB NOT NULL, size INTEGER NOT NULL);`);
   }
   /* fotografije iz dnevnika: odvojeno od ostalih podataka, najviše 100 MB po korisniku */
@@ -120,7 +124,27 @@ export class UserData extends DurableObject {
       return { rev, more, docs: rows.map(r => ({ id: r.id, data: r.data })) };
     });
   }
-  async wipe() { await this.ctx.storage.deleteAll(); this.setup(); }
+  /* podsjetnik za trening: svaki korisnik ima svoj ključ za potpis, koji nikad ne izlazi odavde */
+  kv(k) { return this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]?.v || null; }
+  setKv(k, v) { if (v === null) this.sql.exec('DELETE FROM kv WHERE k = ?', k); else this.sql.exec('INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v); }
+  async vapid() {
+    let s = this.kv('vapid'); if (!s) { const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), n = JSON.stringify({ priv: await crypto.subtle.exportKey('jwk', p.privateKey), pub: b64(await crypto.subtle.exportKey('raw', p.publicKey)) }); s = this.kv('vapid'); if (!s) { s = n; this.setKv('vapid', s); } }
+    return JSON.parse(s);
+  }
+  async pushKey() { return (await this.vapid()).pub; }
+  pushAdd(endpoint) { this.sql.exec('INSERT INTO pushes(endpoint, t) VALUES(?, ?) ON CONFLICT(endpoint) DO UPDATE SET t = excluded.t', endpoint, Date.now()); this.sql.exec('DELETE FROM pushes WHERE endpoint NOT IN (SELECT endpoint FROM pushes ORDER BY t DESC LIMIT 10)'); return { ok: true }; }
+  pushDel(endpoint) { this.sql.exec('DELETE FROM pushes WHERE endpoint = ?', endpoint); return { ok: true }; }
+  async remind(at, origin) { if (at === null) { this.setKv('rem', null); await this.ctx.storage.deleteAlarm(); } else { this.setKv('rem', JSON.stringify({ at, origin })); await this.ctx.storage.setAlarm(at); } return { ok: true }; }
+  async alarm() {
+    const r = JSON.parse(this.kv('rem') || 'null'); if (!r) return; this.setKv('rem', null);
+    const v = await this.vapid(), key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), part = o => b64(enc.encode(JSON.stringify(o)));
+    for (const { endpoint } of this.sql.exec('SELECT endpoint FROM pushes').toArray()) try {
+      const head = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: r.origin }), sig = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head)));
+      const x = await fetch(endpoint, { method: 'POST', redirect: 'manual', headers: { authorization: `vapid t=${head}.${sig}, k=${v.pub}`, ttl: '1800', urgency: 'high', topic: 'trening' } });
+      if (x.status === 404 || x.status === 410) this.pushDel(endpoint); else if (x.status >= 300) console.error('push', x.status);
+    } catch (e) { console.error('push', e?.message); }
+  }
+  async wipe() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); this.setup(); }
 }
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } });
@@ -174,6 +198,13 @@ async function api(req, env, url, path) {
   if (path === 'recovery') return isKey(b.key) ? out(await acc.newCode(u.id, b.key)) : json({ error: 'input' }, 400);
   const data = eu(env.USERDATA).getByName(u.id);
   if (path === 'delete') { if (!isKey(b.key)) return json({ error: 'input' }, 400); const r = await acc.remove(u.id, b.key); if (r.error) return out(r); await data.wipe(); return json({ ok: true }, 200, setCookie('')); }
+  if (path === 'push/kljuc') return json({ key: await data.pushKey() });
+  if (path === 'push/prijavi' || path === 'push/odjavi') {
+    let p = null; try { p = new URL(b.endpoint); } catch { /* nije adresa */ }
+    if (!p || b.endpoint.length > 1000 || !(p.protocol === 'https:' && !p.port && PUSH.test(p.hostname) || env.LOCAL && p.hostname === '127.0.0.1')) return json({ error: 'input' }, 400);
+    return json(path === 'push/prijavi' ? await data.pushAdd(p.href) : await data.pushDel(p.href));
+  }
+  if (path === 'push/trening') { const at = b.at, now = Date.now(); return at === null || Number.isSafeInteger(at) && at < now + DAY ? json(await data.remind(at === null ? null : Math.max(at, now + 1000), url.origin)) : json({ error: 'input' }, 400); }
   if (path === 'sync') {
     if (b.user !== u.id) return json({ error: 'user' }, 409);
     const ch = Array.isArray(b.changes) ? b.changes : [], since = Number.isSafeInteger(b.since) && b.since >= 0 ? b.since : 0;

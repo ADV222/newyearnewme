@@ -64,6 +64,6 @@ function osjKrug(vec,gotovo){
   const popis = h('div',{className:'osjl'}), crtaj = () => { s.querySelectorAll('g').forEach(g=>g.setAttribute('aria-pressed',na.has(g.dataset.o))); s.querySelector('.bro').textContent = na.size||''; popis.replaceChildren(...(na.size?[...na].map(o=>h('button',{type:'button',textContent:o,ariaLabel:'Makni: '+o,onclick:()=>{ na.delete(o); crtaj() }})):[mute('Može više njih, a može i nijedan.')])) };
   const bira = e => { const g = e.target.closest?.('g[data-o]'); if (!g) return; const o = g.dataset.o; na.has(o) ? na.delete(o) : na.add(o); crtaj() };
   s.onclick = bira; s.onkeydown = e => { if (e.key==='Enter' || e.key===' '){ e.preventDefault(); bira(e) } }; crtaj();
-  $('dlg').replaceChildren(h('div',{className:'pick krp'}, h('div',{}, h('h2',{textContent:'Kako se osjećaš?'}), mute('Dodirni riječ koja ti najviše odgovara.')), s, popis, h('div',{className:'row nw'}, btn('Gotovo',()=>{ $('dlg').close(); gotovo([...na]) },'p'), btn('Odustani',()=>$('dlg').close()))));
+  $('dlg').replaceChildren(h('div',{className:'pick krp'}, h('div',{className:'kr1'}, h('h2',{textContent:'Kako se osjećaš?'}), mute('Dodirni riječ koja ti najviše odgovara.')), s, popis, h('div',{className:'row nw kr2'}, btn('Gotovo',()=>{ $('dlg').close(); gotovo([...na]) },'p'), btn('Odustani',()=>$('dlg').close()))));
   if (!$('dlg').open) $('dlg').showModal();
 }
