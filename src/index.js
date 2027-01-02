@@ -5,6 +5,10 @@ const DAY = 864e5, SESSION = 90 * DAY, COOKIE = '__Host-mojdan';
 /* obavijesti idu samo na adrese poznatih preglednika */
 const PUSH = /^(fcm\.googleapis\.com|[\w-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)$/;
 const PHOTO_MAX = 9e5, PHOTO_ALL = 1e8;
+/* dijeljeni projekti: samo ova polja idu drugima, sve ostalo (raspored, ciljevi, vrijeme) ostaje u osobnoj bazi */
+const POLJA = { wproj: ['title', 'client', 'due', 'st', 'color', 'note'], task: ['title', 'note', 'start', 'due', 'prio', 'dur', 'rep', 'subs', 'st', 'doneOn', 'doneBy', 'nextId', 'log', 'who'], wkom: ['task', 't', 'by', 'at'] };
+const PID = /^i[a-z0-9]{6,30}$/, NAJ_DOK = 1e5, NAJ_BROJ = 5000, NAJ_LJUDI = 20, NAJ_PROJ = 40;
+const samo = (kind, o) => { const r = {}; for (const k of POLJA[kind]) if (Object.hasOwn(o, k)) r[k] = o[k]; return r; };
 const enc = new TextEncoder();
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
@@ -23,7 +27,15 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user);
       CREATE TABLE IF NOT EXISTS tries(k TEXT NOT NULL, t INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS tries_k ON tries(k, t);`);
+      CREATE INDEX IF NOT EXISTS tries_k ON tries(k, t);
+      CREATE TABLE IF NOT EXISTS people(user TEXT PRIMARY KEY, name TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS friends(a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY(a, b));
+      CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, owner TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS members(project TEXT NOT NULL, user TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY(project, user));
+      CREATE INDEX IF NOT EXISTS members_user ON members(user);
+      CREATE TABLE IF NOT EXISTS asks(project TEXT NOT NULL, user TEXT NOT NULL, sender TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY(project, user));
+      CREATE INDEX IF NOT EXISTS asks_user ON asks(user);`);
   }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0] || null; }
   health() { return this.one('SELECT 1 AS ok').ok === 1; }
@@ -86,8 +98,59 @@ export class Accounts extends DurableObject {
   }
   async remove(id, key) {
     const c = await this.check(id, key); if (c.error) return c;
-    this.sql.exec('DELETE FROM sessions WHERE user = ?', id); this.sql.exec('DELETE FROM users WHERE id = ?', id); return { ok: true };
+    /* projekti u kojima ima drugih ljudi prelaze najstarijem članu, ostali se brišu */
+    const wipe = []; for (const p of this.all('SELECT id FROM projects WHERE owner = ?', id)) { const n = this.one('SELECT user FROM members WHERE project = ? AND user <> ? ORDER BY t LIMIT 1', p.id, id); if (n) this.sql.exec('UPDATE projects SET owner = ? WHERE id = ?', n.user, p.id); else { this.drop(p.id); wipe.push(p.id); } }
+    for (const q of ['DELETE FROM members WHERE user = ?', 'DELETE FROM asks WHERE user = ?', 'DELETE FROM asks WHERE sender = ?', 'DELETE FROM friends WHERE a = ?', 'DELETE FROM friends WHERE b = ?', 'DELETE FROM codes WHERE user = ?', 'DELETE FROM people WHERE user = ?', 'DELETE FROM sessions WHERE user = ?', 'DELETE FROM users WHERE id = ?']) this.sql.exec(q, id);
+    return { ok: true, wipe };
   }
+  /* ---- prijatelji i dijeljeni projekti ----
+     Prijatelj vidi samo ime. E-mail se nikad ne šalje drugima, a račun se ne može tražiti po e-mailu. */
+  all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  name(id) { return this.one('SELECT name FROM people WHERE user = ?', id)?.name || 'Bez imena'; }
+  setName(id, name) { this.sql.exec('INSERT INTO people(user, name) VALUES(?, ?) ON CONFLICT(user) DO UPDATE SET name = excluded.name WHERE name <> excluded.name', id, name); }
+  drop(p) { for (const q of ['DELETE FROM asks WHERE project = ?', 'DELETE FROM members WHERE project = ?', 'DELETE FROM projects WHERE id = ?']) this.sql.exec(q, p); }
+  areFriends(a, b) { return !!this.one('SELECT 1 AS x FROM friends WHERE a = ? AND b = ?', a, b); }
+  owner(p) { return this.one('SELECT owner FROM projects WHERE id = ?', p)?.owner || null; }
+  overview(id, name) {
+    if (name) this.setName(id, name);
+    return { friends: this.all('SELECT b AS id FROM friends WHERE a = ?', id).map(f => ({ id: f.id, name: this.name(f.id) })),
+      asks: this.all('SELECT project, sender, title FROM asks WHERE user = ?', id).map(a => ({ project: a.project, title: a.title, from: this.name(a.sender) })),
+      projects: this.all('SELECT p.id, p.owner FROM members m JOIN projects p ON p.id = m.project WHERE m.user = ?', id).map(p => ({ id: p.id, owner: p.owner, members: this.all('SELECT user AS id FROM members WHERE project = ? ORDER BY t', p.id).map(m => ({ id: m.id, name: this.name(m.id) })), asked: p.owner === id ? this.all('SELECT user AS id FROM asks WHERE project = ?', p.id).map(m => ({ id: m.id, name: this.name(m.id) })) : [] })) };
+  }
+  friendCode(id, name) {
+    if (!this.limit([['f:' + id, 30, DAY]])) return { error: 'limit' }; this.setName(id, name);
+    this.sql.exec('DELETE FROM codes WHERE expires < ?', Date.now()); const code = cleanCode(recovery()).slice(0, 10), expires = Date.now() + 7 * DAY;
+    this.sql.exec('INSERT INTO codes(code, user, expires) VALUES(?, ?, ?)', code, id, expires); this.sql.exec('DELETE FROM codes WHERE user = ? AND code NOT IN (SELECT code FROM codes WHERE user = ? ORDER BY expires DESC LIMIT 10)', id, id); return { code, expires };
+  }
+  /* pogled tko poziva pa prihvaćanje; kod vrijedi jednom i 7 dana */
+  friendJoin(id, code, name) {
+    if (!this.limit([['j:' + id, 30, 36e5]])) return { error: 'limit' };
+    const c = this.one('SELECT user FROM codes WHERE code = ? AND expires > ?', code, Date.now()); if (!c) return { error: 'nocode' }; if (c.user === id) return { error: 'self' };
+    if (!name) return { name: this.name(c.user), already: this.areFriends(id, c.user) };
+    this.setName(id, name); for (const [a, b] of [[id, c.user], [c.user, id]]) this.sql.exec('INSERT OR IGNORE INTO friends(a, b) VALUES(?, ?)', a, b); this.sql.exec('DELETE FROM codes WHERE code = ?', code); return { ok: true, name: this.name(c.user) };
+  }
+  friendDrop(id, other) { for (const [a, b] of [[id, other], [other, id]]) { this.sql.exec('DELETE FROM friends WHERE a = ? AND b = ?', a, b); this.sql.exec('DELETE FROM asks WHERE sender = ? AND user = ?', a, b); } return { ok: true }; }
+  share(id, p) {
+    const o = this.owner(p); if (o) return o === id ? { ok: true, old: true } : { error: 'taken' };
+    if (this.one('SELECT count(*) AS n FROM projects WHERE owner = ?', id).n >= NAJ_PROJ) return { error: 'many' };
+    this.sql.exec('INSERT INTO projects(id, owner) VALUES(?, ?)', p, id); this.sql.exec('INSERT INTO members(project, user, t) VALUES(?, ?, ?)', p, id, Date.now()); return { ok: true };
+  }
+  ask(id, p, to, title) {
+    if (this.owner(p) !== id || !this.areFriends(id, to)) return { error: 'denied' }; if (!this.limit([['a:' + id, 100, DAY]])) return { error: 'limit' };
+    if (this.one('SELECT 1 AS x FROM members WHERE project = ? AND user = ?', p, to)) return { ok: true };
+    if (this.one('SELECT (SELECT count(*) FROM members WHERE project = ?) + (SELECT count(*) FROM asks WHERE project = ?) AS n', p, p).n >= NAJ_LJUDI) return { error: 'many' };
+    this.sql.exec('INSERT OR REPLACE INTO asks(project, user, sender, title) VALUES(?, ?, ?, ?)', p, to, id, title); return { ok: true };
+  }
+  answer(id, p, yes) {
+    if (!this.one('SELECT 1 AS x FROM asks WHERE project = ? AND user = ?', p, id)) return { error: 'gone' };
+    this.sql.exec('DELETE FROM asks WHERE project = ? AND user = ?', p, id); if (yes) this.sql.exec('INSERT OR IGNORE INTO members(project, user, t) VALUES(?, ?, ?)', p, id, Date.now()); return { ok: true };
+  }
+  /* vlasnik miče druge, a svatko drugi može izaći sam */
+  kick(id, p, who) {
+    const o = this.owner(p); if (!o || who === o || (who !== id && id !== o)) return { error: 'denied' };
+    this.sql.exec('DELETE FROM members WHERE project = ? AND user = ?', p, who); this.sql.exec('DELETE FROM asks WHERE project = ? AND user = ?', p, who); return { ok: true };
+  }
+  end(id, p) { if (this.owner(p) !== id) return { error: 'denied' }; this.drop(p); return { ok: true }; }
 }
 
 /* Svaki korisnik ima svoju, odvojenu bazu. */
@@ -124,6 +187,33 @@ export class UserData extends DurableObject {
       return { rev, more, docs: rows.map(r => ({ id: r.id, data: r.data })) };
     });
   }
+  /* baza jednog dijeljenog projekta (ime objekta počinje s 'p:'). Mijenjaju se samo poslana polja, pa dvoje ljudi može istovremeno uređivati isti zadatak. */
+  psync(user, owner, pid, since, changes) {
+    return this.ctx.storage.transactionSync(() => {
+      let rev = this.sql.exec("SELECT v FROM meta WHERE k = 'rev'").toArray()[0]?.v || 0; if (since > rev) since = 0;
+      const back = new Set(), next = rev + 1, put = (id, o) => this.sql.exec('INSERT INTO docs(id, data, rev) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, rev = excluded.rev', id, o && JSON.stringify(o), next);
+      let n = changes.length ? this.sql.exec('SELECT count(*) AS n FROM docs').one().n : 0, full = changes.length && this.sql.databaseSize > 3e7;
+      for (const c of changes) {
+        const row = this.sql.exec('SELECT data FROM docs WHERE id = ?', c.id).toArray()[0], cur = row?.data ? JSON.parse(row.data) : null; back.add(c.id);
+        if (c.del) {
+          if (!cur || cur.kind === 'wproj' || cur.kind === 'wkom' && cur.by !== user && !owner) continue; put(c.id, null);
+          if (cur.kind === 'task') for (const k of this.sql.exec("SELECT id FROM docs WHERE data IS NOT NULL AND json_extract(data, '$.kind') = 'wkom' AND json_extract(data, '$.task') = ?", c.id).toArray()) put(k.id, null);
+          rev = next; continue;
+        }
+        if (full) continue; let o;
+        if (cur) { if (cur.kind === 'wkom') continue; o = { ...cur, ...samo(cur.kind, c.set || {}) }; for (const k of c.unset || []) if (POLJA[cur.kind].includes(k)) delete o[k]; }
+        else { /* obrisano se ne vraća izmjenom, samo novim zapisom (npr. kad se zadatak vrati u projekt) */
+          if (!c.kind || (c.kind === 'wproj') !== (c.id === pid) || ++n > NAJ_BROJ) continue; o = { ...samo(c.kind, c.set || {}), kind: c.kind }; if (c.kind === 'wkom') { o.by = user; o.at = Date.now(); } }
+        const s = JSON.stringify(o); if (s.length > NAJ_DOK) continue; put(c.id, o); rev = next;
+      }
+      if (rev === next) this.sql.exec("INSERT INTO meta(k, v) VALUES('rev', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", rev);
+      let rows = this.sql.exec('SELECT id, data, rev FROM docs WHERE rev > ? ORDER BY rev, id LIMIT 1001', since).toArray(), more = false;
+      if (rows.length > 1000) { const last = rows[1000].rev, x = rows.filter(r => r.rev < last); if (x.length) { rows = x; more = true; rev = rows[rows.length - 1].rev; } else rows = this.sql.exec('SELECT id, data, rev FROM docs WHERE rev > ?', since).toArray(); }
+      /* odbijena izmjena: vrati pravo stanje, da uređaj ne ostane na svojem */
+      const have = new Set(rows.map(r => r.id)); for (const id of back) if (!have.has(id)) { const r = this.sql.exec('SELECT id, data FROM docs WHERE id = ?', id).toArray()[0]; rows.push(r || { id, data: null }); }
+      return { rev, more, full, docs: rows.map(r => ({ id: r.id, data: r.data })) };
+    });
+  }
   /* podsjetnik za trening: svaki korisnik ima svoj ključ za potpis, koji nikad ne izlazi odavde */
   kv(k) { return this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]?.v || null; }
   setKv(k, v) { if (v === null) this.sql.exec('DELETE FROM kv WHERE k = ?', k); else this.sql.exec('INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v); }
@@ -149,7 +239,7 @@ export class UserData extends DurableObject {
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } });
 const setCookie = t => ({ 'set-cookie': `${COOKIE}=${t}; Path=/; Max-Age=${t ? SESSION / 1000 : 0}; HttpOnly; Secure; SameSite=Lax` });
-const CODES = { limit: 429, exists: 409, bad: 401, badcode: 401, full: 413 };
+const CODES = { limit: 429, denied: 403, taken: 409, gone: 404, nocode: 404, self: 400, many: 413, exists: 409, bad: 401, badcode: 401, full: 413 };
 const isEmail = e => typeof e === 'string' && e.length <= 200 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e);
 const isKey = k => typeof k === 'string' && /^[\w-]{43}$/.test(k);
 
@@ -197,7 +287,7 @@ async function api(req, env, url, path) {
   if (path === 'password') return isKey(b.key) && isKey(b.next) ? out(await acc.password(u.id, b.key, b.next)) : json({ error: 'input' }, 400);
   if (path === 'recovery') return isKey(b.key) ? out(await acc.newCode(u.id, b.key)) : json({ error: 'input' }, 400);
   const data = eu(env.USERDATA).getByName(u.id);
-  if (path === 'delete') { if (!isKey(b.key)) return json({ error: 'input' }, 400); const r = await acc.remove(u.id, b.key); if (r.error) return out(r); await data.wipe(); return json({ ok: true }, 200, setCookie('')); }
+  if (path === 'delete') { if (!isKey(b.key)) return json({ error: 'input' }, 400); const r = await acc.remove(u.id, b.key); if (r.error) return out(r); for (const p of r.wipe) await eu(env.USERDATA).getByName('p:' + p).wipe(); await data.wipe(); return json({ ok: true }, 200, setCookie('')); }
   if (path === 'push/kljuc') return json({ key: await data.pushKey() });
   if (path === 'push/prijavi' || path === 'push/odjavi') {
     let p = null; try { p = new URL(b.endpoint); } catch { /* nije adresa */ }
@@ -205,6 +295,7 @@ async function api(req, env, url, path) {
     return json(path === 'push/prijavi' ? await data.pushAdd(p.href) : await data.pushDel(p.href));
   }
   if (path === 'push/trening') { const at = b.at, now = Date.now(); return at === null || Number.isSafeInteger(at) && at < now + DAY ? json(await data.remind(at === null ? null : Math.max(at, now + 1000), url.origin)) : json({ error: 'input' }, 400); }
+  if (path.startsWith('zajedno')) return zajedno(path.slice(8), b, u, acc, p => eu(env.USERDATA).getByName('p:' + p));
   if (path === 'sync') {
     if (b.user !== u.id) return json({ error: 'user' }, 409);
     const ch = Array.isArray(b.changes) ? b.changes : [], since = Number.isSafeInteger(b.since) && b.since >= 0 ? b.since : 0;
@@ -212,6 +303,36 @@ async function api(req, env, url, path) {
     for (const c of ch) if (!c || typeof c.id !== 'string' || !/^[\w-]{1,100}$/.test(c.id) || !(c.data === null || (typeof c.data === 'string' && c.data.length <= 5e5))) return json({ error: 'input' }, 400);
     const r = await data.sync(since, ch.map(c => ({ id: c.id, data: c.data })));
     return r.error ? out(r) : json(r, 200, u.renew ? setCookie(token) : {});
+  }
+  return json({ error: 'path' }, 404);
+}
+
+/* prijatelji i dijeljeni projekti; u svakom zahtjevu se iznova provjerava tko je član */
+const izmjene = l => { if (!Array.isArray(l) || l.length > 400) return null; const out = []; for (const c of l) { if (!c || typeof c.id !== 'string' || !PID.test(c.id)) return null; if (c.del) { out.push({ id: c.id, del: true }); continue; }
+  if (!c.set || typeof c.set !== 'object' || Array.isArray(c.set) || c.kind !== undefined && !Object.hasOwn(POLJA, c.kind)) return null; out.push({ id: c.id, kind: c.kind, set: c.set, unset: Array.isArray(c.unset) ? c.unset.slice(0, 20).map(String) : [] }); } return out; };
+async function zajedno(path, b, u, acc, baza) {
+  const r = x => json(x, x.error ? CODES[x.error] || 400 : 200), bad = json({ error: 'input' }, 400), name = typeof b.name === 'string' ? b.name.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g, '').trim().slice(0, 40) : '', pid = typeof b.project === 'string' && PID.test(b.project) ? b.project : '', who = typeof b.who === 'string' && /^[\w-]{16}$/.test(b.who) ? b.who : '', title = typeof b.title === 'string' ? b.title.trim().slice(0, 200) : '';
+  if (b.user !== u.id) return json({ error: 'user' }, 409);
+  if (path === '') {
+    const o = await acc.overview(u.id, name), want = new Map(); for (const p of Array.isArray(b.projects) ? b.projects.slice(0, 100) : []) { const c = izmjene(p?.changes || []); if (!c || typeof p.id !== 'string') return bad; want.set(p.id, { since: Number.isSafeInteger(p.since) && p.since >= 0 ? p.since : 0, c }); }
+    await Promise.all(o.projects.slice(0, 45).map(async p => { const w = want.get(p.id) || { since: 0, c: [] }; Object.assign(p, await baza(p.id).psync(u.id, p.owner === u.id, p.id, w.since, w.c)); })); return json(o);
+  }
+  if (path === 'kod') return name ? r(await acc.friendCode(u.id, name)) : bad;
+  if (path === 'prihvati') { const code = cleanCode(b.code); return code.length === 10 ? r(await acc.friendJoin(u.id, code, b.yes ? name : '')) : json({ error: 'nocode' }, 404); }
+  if (path === 'makni') return who ? r(await acc.friendDrop(u.id, who)) : bad;
+  if (!pid) return bad;
+  if (path === 'podijeli') {
+    const c = izmjene(b.changes); if (!c || !c.some(x => x.id === pid && x.kind === 'wproj')) return bad;
+    const x = await acc.share(u.id, pid); if (x.error) return r(x); return json(await baza(pid).psync(u.id, true, pid, 0, c));
+  }
+  if (path === 'pozovi') return who && title ? r(await acc.ask(u.id, pid, who, title)) : bad;
+  if (path === 'odgovori') return r(await acc.answer(u.id, pid, b.yes === true));
+  if (path === 'izbaci') return who ? r(await acc.kick(u.id, pid, who)) : bad;
+  if (path === 'ugasi') {
+    /* vlasnik dobije cijeli projekt natrag u svoju osobnu bazu, pa se zajednička briše */
+    const o = await acc.overview(u.id, ''), p = o.projects.find(x => x.id === pid); if (!p || p.owner !== u.id) return json({ error: 'denied' }, 403);
+    const all = []; let since = 0, more = true; while (more) { const s = await baza(pid).psync(u.id, true, pid, since, []); all.push(...s.docs); more = s.more; since = s.rev; }
+    const x = await acc.end(u.id, pid); if (x.error) return r(x); await baza(pid).wipe(); return json({ docs: all.filter(d => d.data) });
   }
   return json({ error: 'path' }, 404);
 }

@@ -31,7 +31,7 @@ function renderHome(root){
   root.append(h('div',{className:'card lista'}, ...(sve.length?sve.map(r=>h('div',{className:'red '+r.i.cat+(r.done?' done':'')}, check(r.done,r.i.it.title,()=>toggle(r.i)), h('button',{type:'button',className:'redb',onclick:()=>open('info',{id:r.i.id,key:t,...(r.s<1e4?{s:r.s,e:r.e}:{})})}, h('span',{}, h('b',{textContent:r.i.it.title}), h('small',{textContent:mins(r.e-r.s)})), h('span',{className:'num',textContent:r.s<1e4?fmt(r.s):''})))):[h('p',{className:'mute',style:'padding:12px 14px',textContent:'Ništa nije upisano za danas.'})])));
   if (d.out.length>0) root.append(h('p',{className:'warn jed',textContent:'Ne stigneš: '+d.out.map(i=>i.it.title).join(', ')})); if (clashN>0) root.append(h('p',{className:'warn jed',textContent:'Neke se stvari preklapaju, pogledaj Obaveze.'}));
   if (!wide()) root.append(ploc);
-  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',!wide()&&dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length && wide()) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
+  { const w = wtasks().filter(x=>!x.doneOn&&x.due&&x.due<=t&&ZAJ.moje(x)), k = w.filter(late).length, dl = dailies(t), l = [w.length>0&&'Posao: '+[w.length>k&&'danas je rok za „'+w.filter(x=>!late(x)).map(x=>x.title).join('“, „')+'“',k&&'kasni '+stvari(k)].filter(Boolean).join(', ')+'.',!wide()&&dl.length>0&&`Dnevni zadaci: ${dl.filter(i=>i.done?.[t]).length} od ${dl.length} obavljeno.`,inj.length>0&&'Pazi na: '+inj.map(i=>i.title).join(', ')+'.'].filter(Boolean); if (l.length && wide()) root.append(h('div',{style:'display:grid;gap:6px'}, ...l.map(mute))) }
   if (wide()){ const x = goalBox(); if (x) { x.classList.add('cilj'); lijevo.append(x) } }
   if (lock) root.append(h('div',{style:'display:grid;gap:8px'}, btn('Pročitao sam',()=>{ save({...settings,read:today()},true); go('kat') },'p wide'), mute('Kad ovo pročitaš, otključa se ostatak aplikacije.')));
   if (!wide()) return;
@@ -74,7 +74,7 @@ function renderRac(root){
   if (!wide()){ const g = goalBox(), x = installHint(); if (g) root.append(g); if (x) root.append(x) }
   root.append(vodicBox());
   { const x = obavBox(true); if (x) root.append(x) }
-  if (window.racun) root.append(accountBox());
+  if (window.racun) root.append(prijateljiBox(),accountBox());
   root.append(h('p',{className:'mute izvor'}, '3D model tijela je prilagođen: ', h('a',{href:'https://github.com/cadenburleson/fitnit-anatomy',target:'_blank',rel:'noopener',textContent:'Fitnit Anatomy'}), ' by Caden Burleson i BodyParts3D, © The Database Center for Life Science, oboje pod licencom ', h('a',{href:'https://creativecommons.org/licenses/by/4.0/',target:'_blank',rel:'noopener',textContent:'CC BY 4.0'}), '.'));
 }
 let dl = null;

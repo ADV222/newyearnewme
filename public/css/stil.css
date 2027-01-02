@@ -281,3 +281,9 @@ main>.hero{grid-column:1/-1}@media(min-width:900px){.opor .poz{height:clamp(440p
 /* dnevni zadaci kroz vrijeme */
 .dzp{gap:12px}.dzp+.dzp{margin-top:10px}.dzk{display:grid;grid-template-columns:repeat(35,minmax(0,1fr));gap:3px}.dzk i{height:26px;border-radius:5px;background:#bed7f51f}.dzk i.ok{background:var(--link)}.dzk i.sad{box-shadow:0 0 0 1.5px #eaf3ff}.dzm{display:grid;gap:8px}.dzm>div{display:grid;grid-template-columns:84px 1fr 48px;gap:10px;align-items:center;font-size:14px}.dzm .num{text-align:right}
 .obav{gap:10px}.obav .row{margin-top:2px}
+/* prijatelji i zajednički projekti */
+.avm{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#34588c;color:#eaf3ff;font-size:12px;font-weight:650;line-height:1}.avm.v{width:40px;height:40px;font-size:17px}
+button.ljudi{display:inline-flex;align-items:center;gap:0;padding:0 12px}button.ljudi .avm{width:28px;height:28px;box-shadow:0 0 0 2px var(--card)}button.ljudi .avm+.avm{margin-left:-7px}button.ljudi span:not(.avm){margin-left:8px;font-size:14px}
+.poz2{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.poz2+.poz2{margin-top:12px}.poz2 .grow{min-width:170px}.cell.kto{display:inline-flex;align-items:center;gap:6px}.cell.kto .avm{width:22px;height:22px;font-size:11px}
+nav button.ima{position:relative}nav button.ima::after{content:'';position:absolute;top:8px;right:calc(50% - 16px);width:9px;height:9px;border-radius:50%;background:#ffb4a8}
+.pick .code{font-size:26px;letter-spacing:.06em}

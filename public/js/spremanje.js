@@ -42,7 +42,7 @@
   const col = {onSnapshot:f=>{ cb = f; emit() }, doc:id=>({set:async v=>change(id,v), delete:async()=>change(id,null)})};
   window.claude = {use:async n=>n==='db'?{collection:()=>col}:n==='user'?{id:async()=>acc.id}:null};
   window.racun = {
-    api, user:()=>acc, state, on:f=>{ listeners = [f] }, sync, anon, adopt, dropAnon:()=>drop(ANON), empty:()=>!Object.keys(box().docs).length, pending:()=>Object.keys(box().out).length, docs:()=>box().docs,
+    api, /* tek kad se zapišu promjene koje su već u redu */ osvjezi:()=>setTimeout(emit,0), user:()=>acc, state, on:f=>{ listeners = [f] }, sync, anon, adopt, dropAnon:()=>drop(ANON), empty:()=>!Object.keys(box().docs).length, pending:()=>Object.keys(box().out).length, docs:()=>box().docs,
     register:async(email,pass)=>{ const r = await api('register',{email,key:await derive(email,pass)}); enter(r); return r.code },
     login:async(email,pass)=>{ enter(await api('login',{email,key:await derive(email,pass)})) },
     reset:async(email,code,pass)=>{ const r = await api('reset',{email,code,next:await derive(email,pass)}); enter(r); return r.code },
@@ -50,7 +50,7 @@
     recovery:async pass=>(await api('recovery',{key:await derive(acc.email,pass)})).code,
     remove:async pass=>{ await api('delete',{key:await derive(acc.email,pass)}); window.racun.clear() },
     logout:async()=>{ await OBAV.odjavi(); await api('logout',{}).catch(()=>{}); window.racun.clear() },
-    clear:()=>{ clearTimeout(timer); FOTO.ocisti(); if (acc) drop(key()); acc = null; for (const k of [ACC,'moj-dan-google-racun','moj-dan-drive']) drop(k) },
+    clear:()=>{ clearTimeout(timer); FOTO.ocisti(); ZAJ.ocisti(); if (acc) drop(key()); acc = null; for (const k of [ACC,'moj-dan-google-racun','moj-dan-drive']) drop(k) },
     known:async()=>{ if (acc) return !acc.expired; try { enter(await api('me')); return true } catch(e){ return false } }
   };
 }

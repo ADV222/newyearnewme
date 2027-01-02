@@ -1,5 +1,5 @@
 /* ---- pokretanje ---- */
-const F = {jostr:josTr,zab:zabForm,zavrsi:zavrsiForm,pokreni:pokreniForm,zasto:zastoForm,model:modelForm,pick:pickForm,sched:schedForm,wtask:wtaskForm,pass:passForm,reccode:recForm,delacc:delAccForm,wsched:wschedForm,wst:statusForm,wprio:prioForm,wdue:dueForm,wproj:wprojForm,wgoal:wgoalForm,wtime:wtimeForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
+const F = {pozovi:pozoviForm,zkod:kodForm,dijeli:dijeliForm,wwho:whoForm,jostr:josTr,zab:zabForm,zavrsi:zavrsiForm,pokreni:pokreniForm,zasto:zastoForm,model:modelForm,pick:pickForm,sched:schedForm,wtask:wtaskForm,pass:passForm,reccode:recForm,delacc:delAccForm,wsched:wschedForm,wst:statusForm,wprio:prioForm,wdue:dueForm,wproj:wprojForm,wgoal:wgoalForm,wtime:wtimeForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
 function open(name,arg){ cur = [name,arg]; F[name](arg) }
 $('dlg').addEventListener('close',()=>{ if (!$('dlg').open) cur = null });
 const openAdd = () => { if (V.tab!=='ob') V.offset = 0; V.tab==='ps' ? open('wtask',{kind:'task',project:items[V.wp]?V.wp:''}) : lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
@@ -61,7 +61,7 @@ function render(){
   if (V.tab==='deal' && !deal) V.tab = 'home'; if (V.tab==='live' && !L) V.tab = 'tr';
   const lock = !hello && locked(); if (lock && !['deal','live','rac'].includes(V.tab)) V.tab = 'home';
   $('nav').hidden = hello; $('fab').hidden = hello || lock || !['ob','ps'].includes(V.tab);
-  izbornik(lock);
+  izbornik(lock); $('nav').querySelector('[name=ps]')?.classList.toggle('ima',!!window.racun && ZAJ.pozivi().length>0);
   const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,ps:renderPs,rac:renderRac,deal:renderDeal}[V.tab])(view);
   document.body.dataset.tab = hello?'':V.tab; document.body.dataset.sub = V.tab==='tr'?V.sub:V.tab==='ob'?V.view:'';
   document.body.classList.toggle('pson',V.tab==='ps'&&!hello);
@@ -80,8 +80,8 @@ async function init(){
   col = db.collection('data/users/'+uid);
   col.onSnapshot(snap=>{
     if (snap.metadata?.fromCache && !snap.docs.length) return;
-    items = {}; for (const d of snap.docs){ const o = {...d.data(),id:d.id}; if (d.id==='settings') settings = {...settings,...o}; else items[d.id] = o }
-    clearTimeout(timer); const lv = syncLive(); ready = true; const a = document.activeElement; if (V.tab==='live' && L && $('livewrap')){ if (lv && !(a && $('app').contains(a) && a.tagName==='INPUT')) render() } else if (!(a && $('app').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render();
+    items = {}; for (const d of snap.docs){ const o = {...d.data(),id:d.id}; if (d.id==='settings') settings = {...settings,...o}; else items[d.id] = o } if (window.racun) ZAJ.spoji(items);
+    clearTimeout(timer); const lv = syncLive(); if (!ready && window.racun) ZAJ.plan(600); ready = true; const a = document.activeElement; if (V.tab==='live' && L && $('livewrap')){ if (lv && !(a && $('app').contains(a) && a.tagName==='INPUT')) render() } else if (!(a && $('app').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render();
   }, ()=>{ clearTimeout(timer); status = 'Veza sa spremištem je prekinuta. Otvori stranicu ponovno.'; ready = true; col = null; render() });
 }
 {
