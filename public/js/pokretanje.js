@@ -2,14 +2,14 @@
 const F = {zavrsi:zavrsiForm,pokreni:pokreniForm,zasto:zastoForm,model:modelForm,pick:pickForm,sched:schedForm,wtask:wtaskForm,pass:passForm,reccode:recForm,delacc:delAccForm,wsched:wschedForm,wst:statusForm,wprio:prioForm,wdue:dueForm,wproj:wprojForm,wgoal:wgoalForm,wtime:wtimeForm,liveadd:liveAdd,after:afterForm,dose:doseForm,protein:protForm,item:itemForm,plan:planForm,log:logForm,skip:skipForm,daily:dailyForm,wake:wakeForm,work:workForm,move:moveForm,info:infoForm,food:foodForm,burn:burnForm,profile:profileForm,sup:supForm,injury:injForm,name:nameForm,topic:topicForm,folder:folderForm,gid:gidForm,lesson:lessonForm,interest:interestForm};
 function open(name,arg){ cur = [name,arg]; F[name](arg) }
 $('dlg').addEventListener('close',()=>{ if (!$('dlg').open) cur = null });
-const openAdd = () => { if (!['ob','cl'].includes(V.tab)) V.offset = 0; V.tab==='ps' ? open('wtask',{kind:'task',project:items[V.wp]?V.wp:''}) : lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
+const openAdd = () => { if (V.tab!=='ob') V.offset = 0; V.tab==='ps' ? open('wtask',{kind:'task',project:items[V.wp]?V.wp:''}) : lastAdd && drafts[dkey(lastAdd)] ? open(...lastAdd) : open('pick') };
 $('fab').onclick = openAdd;
 const dismiss = () => { if (isAdd(cur) && drafts[dkey(cur)]) lastAdd = cur; $('dlg').close() };
 { const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target===$('dlg') && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) }; let down = false; $('dlg').addEventListener('pointerdown',e=>{ down = out(e) }); $('dlg').addEventListener('click',e=>{ if (down && out(e)) dismiss(); down = false }); $('dlg').addEventListener('pointerup',e=>{ if (down && out(e)) setTimeout(()=>{ if (down && $('dlg').open){ down = false; dismiss() } },350) }); $('dlg').addEventListener('cancel',e=>{ e.preventDefault(); dismiss() }) }
 function go(t){ dnSpremi(); if (t==='ed' && V.tab!=='ed'){ V.lesson = null; if (!V.vodic){ V.dn = null; V.dnO = false } } V.tab = t; $('app').replaceChildren(); if ($('dlg').open) $('dlg').close(); render(); scrollTo(0,0) }
 /* izbornik ostaje isti element, pa se odabir prelijeva s jednog gumba na drugi */
-const RED = [['home','Početna'],['cl','Kalendar'],['ob','Obaveze'],['tr','Trening'],['ps','Posao'],['ed','Osobni kutak']];
-function odaberi(k){ if (locked() && k!=='home' && V.tab!=='deal') return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr'){ V.log = null; V.tf = null } if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }
+const RED = [['home','Početna'],['ob','Obaveze'],['tr','Trening'],['ps','Posao'],['ed','Osobni kutak']];
+function odaberi(k){ if (locked() && k!=='home' && V.tab!=='deal') return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr'){ V.log = null; V.tf = null } if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'){ V.view = 'dan'; V.offset = 0; V.month = null } go(k) }
 function izbornik(lock){
   const n = $('nav'); if (!n.childNodes.length) n.append(...RED.map(([k,t])=>h('button',{type:'button',name:k,onclick:()=>odaberi(k)}, svg(k), h('span',{textContent:t}))));
   for (const b of n.children){ const k = b.name, off = lock && k!=='home'; b.className = off?'off':''; off ? b.setAttribute('aria-disabled','true') : b.removeAttribute('aria-disabled'); b.setAttribute('aria-current',V.tab===k||(k==='tr'&&V.tab==='live')) }
@@ -36,7 +36,7 @@ function izbornik(lock){
 let potpis = '', dub = 0, redBr = 0, dodir = null, blokovi = {}, pil = null, vrpca = {};
 document.addEventListener('click',e=>{ const b = e.target.closest?.('button,.tap,.card'); dodir = b && $('app').contains(b) ? {r:(b.closest('.it,.pcard,.red,.tr2,.tr3,.bcard')||b).getBoundingClientRect(),t:performance.now()} : null },true);
 function prijelaz(root){
-  const p = [V.tab,V.sub,V.view,V.cview,V.wv,V.wt,V.wp,V.topic,V.lesson,V.log].join('|'), d = [V.tab==='ps'&&V.wt,V.tab==='tr'&&V.log,V.tab==='ed'&&V.topic,V.tab==='ed'&&V.lesson,V.tab==='rac',V.tab==='live'].filter(Boolean).length, r = Math.max(0,RED.findIndex(x=>x[0]===V.tab)), nova = p!==potpis, prvi = !potpis;
+  const p = [V.tab,V.sub,V.view,V.wv,V.wt,V.wp,V.topic,V.lesson,V.log].join('|'), d = [V.tab==='ps'&&V.wt,V.tab==='tr'&&V.log,V.tab==='ed'&&V.topic,V.tab==='ed'&&V.lesson,V.tab==='rac',V.tab==='live'].filter(Boolean).length, r = Math.max(0,RED.findIndex(x=>x[0]===V.tab)), nova = p!==potpis, prvi = !potpis;
   root.className = ''; 
   if (nova && !prvi && !RM.matches){
     if (d>dub && dodir && performance.now()-dodir.t<800 && dodir.r.width){ scrollTo(0,0); const a = root.getBoundingClientRect(), o = dodir.r, px = n => Math.max(0,Math.round(n))+'px'; root.animate([{clipPath:`inset(${px(o.top-a.top)} ${px(a.right-o.right)} ${px(a.bottom-o.bottom)} ${px(o.left-a.left)} round 26px)`,opacity:.4},{opacity:1,offset:.35},{clipPath:`inset(0px 0px ${px(a.bottom-innerHeight)} 0px round 0px)`,opacity:1}],{duration:520,easing:'cubic-bezier(.25,.85,.25,1)'}) }
@@ -60,10 +60,10 @@ function render(){
   if (hello && $('wiz')) return;
   if (V.tab==='deal' && !deal) V.tab = 'home'; if (V.tab==='live' && !L) V.tab = 'tr';
   const lock = !hello && locked(); if (lock && !['deal','live','rac'].includes(V.tab)) V.tab = 'home';
-  $('nav').hidden = hello; $('fab').hidden = hello || lock || !['ob','cl','ps'].includes(V.tab);
+  $('nav').hidden = hello; $('fab').hidden = hello || lock || !['ob','ps'].includes(V.tab);
   izbornik(lock);
-  const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,cl:renderCl,ps:renderPs,rac:renderRac,deal:renderDeal}[V.tab])(view);
-  document.body.dataset.tab = hello?'':V.tab; document.body.dataset.sub = V.tab==='tr'?V.sub:V.tab==='ob'?V.view:V.tab==='cl'?V.cview:'';
+  const view = h('div'); (hello?renderHello:{home:renderHome,live:renderLive,kat:renderKat,tr:renderTr,ed:renderEd,ob:renderOb,ps:renderPs,rac:renderRac,deal:renderDeal}[V.tab])(view);
+  document.body.dataset.tab = hello?'':V.tab; document.body.dataset.sub = V.tab==='tr'?V.sub:V.tab==='ob'?V.view:'';
   document.body.classList.toggle('pson',V.tab==='ps'&&!hello);
   root.replaceChildren(...(status?[h('p',{className:'warn',role:'alert',textContent:status})]:[]), ...[...view.childNodes].filter(n=>n.nodeType===1));
   drawBar(); document.body.classList.toggle('haslive',!$('livebar').hidden); visinaTrake(); stane(root); prijelaz(root);

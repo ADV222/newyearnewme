@@ -83,7 +83,6 @@ function tiles(){
   const t = today(), d0 = dayData(t), d = {rows:d0.rows.filter(r=>r.e>d0.start||r.auto)}, n = c => d.rows.filter(r=>r.i.cat===c).length;
   const tile = (c,name,s,fn) => h('button',{type:'button',className:c,disabled:!fn,onclick:fn}, h('span',{className:'sp'}, h('span',{className:'cdot'}, svg(c)), fn && arrow()), h('span',{}, h('b',{textContent:name}), h('small',{textContent:s})));
   return h('div',{className:'tiles'},
-    tile('cl','Kalendar','Mjesec i što je koji dan',()=>{ V.offset = 0; V.month = null; go('cl') }),
     tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')),
     tile('tr','Trening',n('tr')?'Danas te čeka '+d.rows.find(r=>r.i.cat==='tr').i.it.title:'Dnevnik, kalorije, san',()=>go('tr')),
     tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }),

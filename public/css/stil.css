@@ -142,7 +142,7 @@ main,.pson main{max-width:none;padding:36px clamp(28px,2.6vw,60px) 80px}.pson ma
 .tiles button{min-height:180px;transition:transform .15s}.tiles button:not(:disabled):hover{transform:translateY(-3px)}
 .hero{display:grid;grid-template-columns:1fr;gap:20px}.bars span{height:110px}.bars i{max-width:54px}
 .two{grid-template-columns:minmax(0,1fr) 420px;gap:40px}.week{max-width:900px}
-body:is([data-tab=tr]:not([data-sub=danas]),[data-tab=rac],[data-tab=ob][data-sub=sve],[data-tab=cl][data-sub=popis]) main{grid-template-columns:repeat(auto-fit,minmax(max(480px,31%),1fr));align-items:start;gap:26px 32px;grid-auto-flow:row dense}body:is([data-tab=tr]:not([data-sub=danas]),[data-tab=rac],[data-tab=ob],[data-tab=cl]) main>:is(h1,.seg,.row,.sp,p,.legend,.two){grid-column:1/-1}
+body:is([data-tab=tr]:not([data-sub=danas]),[data-tab=rac],[data-tab=ob][data-sub=sve]) main{grid-template-columns:repeat(auto-fit,minmax(max(480px,31%),1fr));align-items:start;gap:26px 32px;grid-auto-flow:row dense}body:is([data-tab=tr]:not([data-sub=danas]),[data-tab=rac],[data-tab=ob]) main>:is(h1,.seg,.row,.sp,p,.legend,.two){grid-column:1/-1}
 .topics{background:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px!important}.topics .it{background:var(--card);border:0;border-radius:28px;padding:24px;min-height:130px}
 .mon button,.card .mon button:not(.p,.i,.ck){height:clamp(112px,13vh,170px)}.cblock .mon button{height:auto}.auth{margin-top:14vh}#wiz{margin:6vh auto 0}}
 @media(min-width:1700px){.two.x3{grid-template-columns:minmax(0,1fr) 400px 420px}.dash:not(.two2){grid-template-columns:repeat(3,minmax(0,1fr))}.dash.two2{grid-template-columns:repeat(3,minmax(0,1fr))}.head{font-size:60px}.tiles button{min-height:200px}}
@@ -267,3 +267,5 @@ main>.hero{grid-column:1/-1}@media(min-width:900px){.opor .poz{height:clamp(440p
 @media(max-width:359px){.fot{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .osj .zo{width:100%}.osj .zo button{flex:1}.dnp [role=status]:empty{display:none}
 .osj .zo button{padding:0 8px;white-space:nowrap}
+.dnl .mini:has(.ck){grid-template-columns:10px minmax(0,1fr) auto auto}.dnl .mini .ck{order:3;align-self:center;margin:-6px -6px -6px -4px}.dnl .mini.done b{text-decoration:line-through;color:var(--mute)}
+@media(max-width:380px){body[data-tab=ob] main>.seg button{padding:0 13px}}

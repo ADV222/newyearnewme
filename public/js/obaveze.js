@@ -1,9 +1,19 @@
 /* ---- obaveze ---- */
-const openDay = key => { V.offset = Math.round((D(key)-D(today()))/864e5); V.view = 'dan'; render(); scrollTo(0,0) };
+const openDay = key => { V.offset = Math.round((D(key)-D(today()))/864e5); render(); scrollTo(0,0) };
 const dailies = key => kind('daily').filter(i=>!i.date||i.date===key);
 function renderOb(root){
-  root.append(naslov('Obaveze',plus()), seg([['dan','Dan'],['sve','Sve upisano']],V.view,k=>{ V.view = k; render() }));
-  ({dan:obDay,sve:obAll}[V.view]||obDay)(root);
+  root.append(naslov('Obaveze',plus()), seg([['dan','Dan'],['tjedan','Tjedan'],['mjesec','Mjesec'],['sve','Sve']],V.view,k=>{ V.view = k; if (k==='mjesec') V.month = null; render(); scrollTo(0,0) }));
+  ({dan:obList,tjedan:obDay,mjesec:obMonth,sve:obAll}[V.view]||obList)(root);
+}
+const dnevniZ = key => h('section',{}, h('div',{className:'sp'}, h('h2',{textContent:'Dnevni zadaci'}), btn('Dodaj',()=>open('daily'))), ...dailies(key).map(it=>{ const ok = !!it.done?.[key]; return h('div',{className:'it'+(ok?' done':'')}, h('div',{className:'grow tap',onclick:()=>edit(it)}, h('b',{textContent:it.title})), check(ok,it.title,()=>save({...it,done:{...(it.done||{}),[key]:!ok}}))) }));
+/* Dan: samo popis obaveza, po satu */
+function obList(root){
+  const t = today(), key = addDays(t,V.offset), o = V.offset, past = o<0, l = danStvari(key), idi = n => () => { V.offset += n; render(); scrollTo(0,0) };
+  const red = r => { const i = r.i, x = agRow(i,r.s,r.e,past,r.van?'ne stane u ovaj dan':''); if (o<=0){ const c = check(i.done,i.it.title,()=>toggle(i)); c.addEventListener('click',e=>e.stopPropagation()); x.append(c) } return x };
+  root.append(h('div',{className:'sp'}, h('div',{}, h('h2',{textContent:dayName(key,o)}), mute(DAYL[D(key).getDay()]+', '+long(key))), h('div',{className:'row nw'}, o!==0 && btn('Danas',()=>openDay(t)), ibtn('l','Prethodni dan',idi(-1)), ibtn('r','Sljedeći dan',idi(1)))));
+  const popis = l.length ? h('div',{className:'card dnl',style:'gap:0'}, ...l.map(red)) : h('div',{className:'card dnl'}, h('p',{textContent:o===0?'Danas nemaš nijednu obavezu.':'Ovaj dan je prazan.'}), h('div',{}, btn('Dodaj obavezu',()=>open('pick'),'p')));
+  const dz = (wide() || dailies(key).length>0) && dnevniZ(key);
+  root.append(h('div',{className:'two col'}, h('div',{className:'col'}, popis), ...(dz?[h('div',{className:'col'}, dz)]:[])));
 }
 function obDay(root){
   const t = today(), key = addDays(t,V.offset), wd = (D(key).getDay()+6)%7, d = dayData(key,carried(key)), sum = c => d.rows.filter(r=>r.i.cat===c).reduce((a,r)=>a+r.e-r.s,0);
@@ -13,7 +23,7 @@ function obDay(root){
   const u = V.offset===0 && undoBox(); if (u) root.append(u);
   const from = Math.max(d.start,d.wake), T = Math.max(1,d.end-d.wake), used = d.rows.reduce((a,r)=>a+r.e-r.s,0), prep = d.rows.reduce((a,r)=>a+r.t,0), free = Math.max(0,d.end-from-d.rows.reduce((a,r)=>a+Math.max(0,r.e+r.t-Math.max(from,r.s)),0));
   const side = h('div',{className:'col'}, sec('Na što ide dan', h('div',{className:'split'}, ...Object.keys(CAT).map(c=>sum(c)>0 && h('i',{className:c,style:`width:${sum(c)/T*100}%`}))), h('div',{className:'legend'}, ...Object.keys(CAT).map(c=>h('span',{className:c}, h('i',{className:'dot'}), CAT[c]+' '+mins(sum(c)))), prep>0 && h('span',{textContent:'Spremanje '+mins(prep)}), h('span',{textContent:'Slobodno '+mins(free)}))),
-    h('section',{}, h('div',{className:'sp'}, h('h2',{textContent:'Dnevni zadaci'}), btn('Dodaj',()=>open('daily'))), ...dailies(key).map(it=>{ const ok = !!it.done?.[key]; return h('div',{className:'it'+(ok?' done':'')}, h('div',{className:'grow tap',onclick:()=>edit(it)}, h('b',{textContent:it.title})), check(ok,it.title,()=>save({...it,done:{...(it.done||{}),[key]:!ok}}))) })));
+    dnevniZ(key));
   const main = h('div',{className:'col'}, sec('Raspored', d.rows.length||d.done.some(i=>i.s!=null) ? timeline(d,key) : h('div',{className:'card'}, h('p',{textContent:d.done.length?'Sve iz rasporeda je obavljeno.':'Ovaj dan je prazan.'}), h('div',{}, btn('Dodaj obavezu',()=>open('pick'),'p')))),
     d.out.length>0 && sec('Ne stane u ovaj dan', ...d.out.map(i=>line(i)), V.offset===0 && h('div',{className:'row'}, btn('Dogovori što s time',()=>startDeal(t,'manual',true)))),
     d.done.length>0 && sec('Gotovo', h('div',{}, ...d.done.map(line))));

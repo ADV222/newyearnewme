@@ -34,7 +34,7 @@ let toastT; const toast = t => { $('toast').textContent = t; clearTimeout(toastT
 
 /* ---- podaci ---- */
 let items = {}, settings = {id:'settings',kind:'settings',sleep:8,wakes:{},sleeps:{}}, col = null, assets = null, ready = false, status = '', back = null, cur = null;
-let V = {tab:'home',sub:'danas',view:'dan',offset:0,month:null,kday:0,topic:null,filter:'sve',log:null,lesson:null,cview:'mjesec',cf:'sve'}, deal = null;
+let V = {tab:'home',sub:'danas',view:'dan',offset:0,month:null,kday:0,topic:null,filter:'sve',log:null,lesson:null,cf:'sve'}, deal = null;
 const kind = k => Object.values(items).filter(i=>i.kind===k);
 const chain = {};
 function write(id, fn, msg){
@@ -212,6 +212,6 @@ function renderDeal(root){
     return h('div',{className:'card '+i.cat}, h('div',{className:'row nw'}, h('i',{className:'dot'}), h('div',{className:'grow'}, h('b',{textContent:i.it.title}), h('div',{className:'mute',textContent:[i.s!=null?'bilo u '+fmt(i.s):'bez vremena',mins(i.dur),FLEX[i.flex].toLowerCase()].join(' · ')}))),
       h('div',{className:'opts'}, ...[['stay','Ostaje'],['today','Danas'],['day','Drugi dan'],['cancel','Otkaži']].filter(o=>!(o[0]==='stay'&&past)).map(([a,l])=>{ const b = btn(l,()=>set(a)); b.setAttribute('aria-pressed',r.a===a); return b })),
       box.childNodes.length>0 && box, r.a==='day' && i.flex==='maybe' && mute('Označeno kao potencijalno odgodivo, pa provjeri može li stvarno čekati.')) })));
-  root.append(st, h('div',{className:'row'}, btn('Potvrdi',()=>{ const n = applyRows(key,deal.rows); deal = null; V.offset = 0; V.view = 'dan'; go('ob'); toast(n?'Raspored je presložen. Možeš ga vratiti do kraja dana.':'Ništa nije promijenjeno.') },'p'), btn('Ne diraj ništa',()=>{ deal = null; go('home') })));
+  root.append(st, h('div',{className:'row'}, btn('Potvrdi',()=>{ const n = applyRows(key,deal.rows); deal = null; V.offset = 0; V.view = 'tjedan'; go('ob'); toast(n?'Raspored je presložen. Možeš ga vratiti do kraja dana.':'Ništa nije promijenjeno.') },'p'), btn('Ne diraj ništa',()=>{ deal = null; go('home') })));
   upd();
 }
