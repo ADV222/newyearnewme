@@ -47,7 +47,7 @@ const KORACI = () => { const sir = wide(), dm = demoItems().length>0; return [
   {e:'.kreni',t:'Započni trening',x:'Pokreće današnji trening: mjeri vrijeme i odmor, pamti kilaže i daje savjete između serija.'},
   {e:sir&&innerWidth>=1280?'.pros':'main>.seg',t:'Dnevnik, kalorije, san i ostalo',x:'Ovdje su prošli treninzi, hrana, suplementi, spavanje i ozljede.'},
   {k:()=>{ V.wv = 'pregled'; V.wt = null; V.wp = null; go('ps') },e:innerWidth>=1100?'.side2':'.tabs2',t:'Posao',x:'Ciljevi, projekti i zadaci s rokovima. Zadatak možeš staviti u raspored i mjeriti koliko radiš na njemu.'},
-  {k:()=>{ V.ko = 'dnevnik'; V.dn = today(); V.topic = null; V.lesson = null; go('ed') },e:'.dnp',t:'Osobni kutak: dnevnik',x:'Ocijeni dan, zapiši kako je bilo i dodaj fotografije. Na kraju u krugu osjećaja odabereš kako se osjećaš.'},
+  {k:()=>{ V.ko = 'dnevnik'; V.dn = today(); V.dnO = true; V.topic = null; V.lesson = null; go('ed') },e:'.dnp',t:'Osobni kutak: dnevnik',x:'Stisni Novi unos, ocijeni dan, zapiši kako je bilo i dodaj fotografije. Na kraju u krugu osjećaja odabereš kako se osjećaš.'},
   {k:()=>{ V.ko = 'uci'; V.topic = null; V.lesson = null; go('ed') },e:'.topics',t:'Osobni kutak: učenje',x:'Teme s lekcijama, tekstom i videom. Traka pokazuje koliko si prošao.'},
   {k:()=>go('home'),e:'.ava',t:'Račun i postavke',x:'Ovdje mijenjaš svoje podatke i ciljeve, a vodič možeš pokrenuti ponovno.'},
   {t:'To je to!',x:dm?'Možeš još malo razgledati s primjerima ili ih odmah obrisati i početi sa svojim danom.':'Sad je na tebi.',kraj:true}] };

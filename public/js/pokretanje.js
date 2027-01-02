@@ -6,7 +6,7 @@ const openAdd = () => { if (!['ob','cl'].includes(V.tab)) V.offset = 0; V.tab===
 $('fab').onclick = openAdd;
 const dismiss = () => { if (isAdd(cur) && drafts[dkey(cur)]) lastAdd = cur; $('dlg').close() };
 { const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target===$('dlg') && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) }; let down = false; $('dlg').addEventListener('pointerdown',e=>{ down = out(e) }); $('dlg').addEventListener('click',e=>{ if (down && out(e)) dismiss(); down = false }); $('dlg').addEventListener('pointerup',e=>{ if (down && out(e)) setTimeout(()=>{ if (down && $('dlg').open){ down = false; dismiss() } },350) }); $('dlg').addEventListener('cancel',e=>{ e.preventDefault(); dismiss() }) }
-function go(t){ dnSpremi(); if (t==='ed' && V.tab!=='ed'){ V.lesson = null; if (!V.vodic) V.dn = null } V.tab = t; $('app').replaceChildren(); if ($('dlg').open) $('dlg').close(); render(); scrollTo(0,0) }
+function go(t){ dnSpremi(); if (t==='ed' && V.tab!=='ed'){ V.lesson = null; if (!V.vodic){ V.dn = null; V.dnO = false } } V.tab = t; $('app').replaceChildren(); if ($('dlg').open) $('dlg').close(); render(); scrollTo(0,0) }
 /* izbornik ostaje isti element, pa se odabir prelijeva s jednog gumba na drugi */
 const RED = [['home','Početna'],['cl','Kalendar'],['ob','Obaveze'],['tr','Trening'],['ps','Posao'],['ed','Osobni kutak']];
 function odaberi(k){ if (locked() && k!=='home' && V.tab!=='deal') return toast('Prvo pročitaj današnji pregled i klikni „Pročitao sam“.'); if (k==='ed'){ V.topic = null; V.lesson = null } if (k==='tr'){ V.log = null; V.tf = null } if (k==='ps'){ V.wt = null; V.wp = null } if (k==='ob'||k==='cl'){ V.offset = 0; V.month = null } go(k) }
