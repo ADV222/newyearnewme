@@ -265,3 +265,5 @@ main>.hero{grid-column:1/-1}@media(min-width:900px){.opor .poz{height:clamp(440p
 @media(prefers-reduced-motion:no-preference){.okr svg{animation:krugu .7s cubic-bezier(.2,1,.3,1)}@keyframes krugu{from{transform:rotate(-50deg) scale(.7);opacity:0}}}
 .dng{display:grid;gap:14px}.dnn .p{width:100%;min-height:58px;font-size:17px}.card.dnp .tez button{min-height:44px}
 @media(max-width:359px){.fot{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.osj .zo{width:100%}.osj .zo button{flex:1}.dnp [role=status]:empty{display:none}
+.osj .zo button{padding:0 8px;white-space:nowrap}
