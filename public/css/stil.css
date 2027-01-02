@@ -287,3 +287,6 @@ button.ljudi{display:inline-flex;align-items:center;gap:0;padding:0 12px}button.
 .poz2{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.poz2+.poz2{margin-top:12px}.poz2 .grow{min-width:170px}.cell.kto{display:inline-flex;align-items:center;gap:6px}.cell.kto .avm{width:22px;height:22px;font-size:11px}
 nav button.ima{position:relative}nav button.ima::after{content:'';position:absolute;top:8px;right:calc(50% - 16px);width:9px;height:9px;border-radius:50%;background:#ffb4a8}
 .pick .code{font-size:26px;letter-spacing:.06em}
+/* rad na zajedničkom zadatku i kopije */
+.lokr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#ffd79a;white-space:nowrap}.lokr svg{width:14px;height:14px;stroke:currentColor}.lokb p{margin:0}.tudi{opacity:.55}.josr{margin-bottom:4px}
+.card .kop:not(.p,.i,.ck){display:grid;gap:2px;width:100%;height:auto;min-height:56px;padding:10px 4px;text-align:left;background:none;border-radius:0;border-bottom:1px solid #bed7f51f}.card .kop:last-child{border-bottom:0}.kop small,.kopz small{color:var(--mute);font-size:13px;font-weight:400}.kopz{display:flex;align-items:center;gap:10px;min-height:42px}.kopz.fin .grow{color:var(--mute);text-decoration:line-through}.kopz i{flex:none}

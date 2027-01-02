@@ -1,5 +1,5 @@
 /* Rad bez interneta: uvijek prvo pokušava mrežu, pa nova verzija stiže čim je objaviš. */
-const CACHE = 'moj-dan-v28';
+const CACHE = 'moj-dan-v29';
 const FILES = [
   "/",
   "/css/stil.css",
@@ -50,6 +50,10 @@ self.addEventListener('fetch', e => {
     return r;
   }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' ? caches.match('/') : Response.error())));
 });
-/* podsjetnik da trening još traje; poruka je stalna, pa kroz obavijest ne prolaze osobni podaci */
-self.addEventListener('push', e => e.waitUntil(self.registration.showNotification('Jesi li zaboravio ugasiti trening?', { body: 'Trening još traje. Dodirni da ga završiš ili nastaviš.', tag: 'trening', renotify: true, icon: '/icons/ikona-192.png', badge: '/icons/ikona-192.png', lang: 'hr' })));
-self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const c = l[0]; if (c) { c.postMessage('trening'); return c.focus(); } return self.clients.openWindow('/'); })); });
+/* podsjetnici: kroz samu obavijest ne prolazi sadržaj, nego ga uređaj dohvati sa svog računa */
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let x = {}; try { const r = await fetch('/api/push/sto', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }); if (r.ok) x = await r.json(); } catch (err) { /* bez interneta ostaje opća poruka */ }
+  const rad = x.k === 'rad';
+  await self.registration.showNotification(rad ? 'Radiš li još na zadatku?' : 'Jesi li zaboravio ugasiti trening?', { body: rad ? (x.title ? '„' + x.title + '“ je još otvoren. ' : '') + 'Dok ne završiš, drugi ga ne mogu mijenjati.' : 'Trening još traje. Dodirni da ga završiš ili nastaviš.', tag: rad ? 'rad' : 'trening', renotify: true, icon: '/icons/ikona-192.png', badge: '/icons/ikona-192.png', lang: 'hr' });
+})()));
+self.addEventListener('notificationclick', e => { const tag = e.notification.tag; e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const c = l[0]; if (c) { c.postMessage(tag); return c.focus(); } return self.clients.openWindow('/'); })); });

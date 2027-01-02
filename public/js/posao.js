@@ -18,6 +18,7 @@ const spent = f => kind('wtime').filter(f).reduce((a,x)=>a+x.min,0);
 function shiftDate(d, rep){ if (!d) return d; if (rep==='day') return addDays(d,1); if (rep==='week') return addDays(d,7);
   const x = D(d), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth()+1); x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate())); return iso(x) }
 function wDone(t, key){
+  if (ZAJ.smeta(t)) return; setTimeout(()=>ZAJ.oslobodiAko(t));
   if (t.doneOn){ const n = items[t.nextId]; if (n && !n.doneOn) remove(n.id,true); return save({...t,doneOn:null,nextId:null}) }
   if (items.wrun?.task===t.id) stopRun(true);
   let nextId = null;
@@ -27,8 +28,10 @@ function wDone(t, key){
 const setSt = (t,s) => s==='done' ? (t.doneOn||wDone(t)) : save({...t,st:s,doneOn:null});
 
 /* mjerenje vremena */
-function startRun(id){ if (items.wrun) stopRun(true); const t = items[id]; if (!t.doneOn && wst(t)!=='doing') save({...t,st:'doing'},true); save({id:'wrun',kind:'wrun',task:id,start:Date.now()}) }
-function stopRun(quiet){ const r = items.wrun; if (!r) return; const min = Math.round((Date.now()-r.start)/6e4), t = items[r.task];
+/* zajednički zadatak prvo treba zauzeti, da dvoje ne radi isto */
+async function startRun(id){ const z = items[id]; if (!z) return; if (ZAJ.je(z.project)){ if (!await ZAJ.uzmi(z,'rad')) return; if (items.wrun?.task===id) return render() }
+  if (items.wrun) stopRun(true); const t = items[id]; if (!t.doneOn && wst(t)!=='doing') save({...t,st:'doing'},true); save({id:'wrun',kind:'wrun',task:id,start:Date.now()}) }
+function stopRun(quiet){ const r = items.wrun; if (!r) return; const t = items[r.task], zaj = !!t && ZAJ.je(t.project), min = Math.min(zaj?120:1440,Math.round((Date.now()-r.start)/6e4)); if (zaj) setTimeout(()=>ZAJ.oslobodiAko(t));
   if (min>=1) save({id:newId(),kind:'wtime',task:r.task,title:t?.title||'Rad',project:t?.project||'',...(t?.demo?{demo:true}:{}),date:iso(new Date(r.start)),min:Math.min(min,1440)},true);
   remove('wrun',quiet); if (!quiet) toast(min>=1?'Zabilježeno: '+mins(min):'Manje od minute, nije zabilježeno.') }
 const wtick = () => { const e = $('wclock'), r = items.wrun; if (e && r) e.textContent = clock((Date.now()-r.start)/1000) };
@@ -41,15 +44,19 @@ const wdel = id => id && btn('Obriši',arm(()=>{ delete drafts[dkey(cur)]; const
   if (k==='wproj') for (const x of Object.values(items)) if (x.project===id) save({...x,project:''},true);
   if (k==='wgoal') for (const x of wtasks()) if (x.goal===id) save({...x,goal:''},true);
   if (items.wrun?.task===id) remove('wrun',true); if (V.wt===id) V.wt = null; if (V.wp===id) V.wp = null; $('dlg').close(); remove(id) }));
+const wtPolja = t => ({title:t.title||'',project:t.project||'',goal:t.goal||'',start:t.start||'',due:t.due||'',prio:t.prio||2,dur:t.dur||60,rep:t.rep||'',subs:(t.subs||[]).map(s=>s.t).join('\n'),note:t.note||''});
+const wtKoraci = (s,t) => { const old = Object.fromEntries((t.subs||[]).map(x=>[x.t,x.ok])); return String(s||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,50).map(x=>({t:x,ok:!!old[x]})) };
+/* spremi samo ono što je u obrascu stvarno promijenjeno (kad vrijeme za rad istekne) */
+function wtSpremi(t,v,o){ const n = {}; for (const k in o) if (v[k]!==undefined && String(v[k])!==String(o[k])){ if (k==='title'){ if (v.title) n.title = v.title } else if (k==='prio') n.prio = +v.prio; else if (k==='dur'){ if (+v.dur>0 && +v.dur<=960) n.dur = +v.dur } else if (k==='subs') n.subs = wtKoraci(v.subs,t); else n[k] = v[k] } if (Object.keys(n).length) save({...t,...n},true) }
 function wtaskForm(t={}){
+  if (t.id && ZAJ.je(t.project)){ if (!ZAJ.moj(t)) return void ZAJ.uredi(t); ZAJ.otvorena(t) }
   form(t.id?'Uredi zadatak':'Poslovni zadatak',[{name:'title',label:'Što treba napraviti',value:t.title},
     {name:'project',half:1,label:'Projekt',options:projOpts(t.project),value:t.project||''},{name:'goal',half:1,label:'Cilj',options:[['','Bez cilja'],...goalsW().filter(g=>!g.doneOn||g.id===t.goal).map(g=>[g.id,g.title])],value:t.goal||''},
     {name:'start',half:1,label:'Početak (po želji)',type:'date',value:t.start},{name:'due',half:1,label:'Rok (po želji)',type:'date',value:t.due},{name:'prio',label:'Važnost',options:[[1,'Visoka'],[2,'Srednja'],[3,'Niska']],value:t.prio||2},
     {name:'dur',half:1,label:'Procjena (min)',type:'number',value:t.dur||60},{name:'rep',half:1,label:'Ponavljanje',options:Object.entries(REP),value:t.rep||''},
     {name:'subs',label:'Koraci, svaki u svoj red (po želji)',type:'area',value:(t.subs||[]).map(s=>s.t).join('\n')},{name:'note',label:'Opis (po želji)',type:'area',value:t.note}],v=>{
     if (!v.title) return 'Upiši što treba napraviti.'; if (v.start&&v.due&&v.start>v.due) return 'Početak je nakon roka.'; const dur = +v.dur; if (!(dur>0 && dur<=960)) return 'Procjena mora biti od 1 do 960 min.';
-    const old = Object.fromEntries((t.subs||[]).map(s=>[s.t,s.ok]));
-    save({flex:'yes',st:'todo',...t,...v,kind:'task',cat:'ps',id:t.id||newId(),dur,min:Math.min(dur,30),prio:+v.prio,subs:v.subs.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,50).map(x=>({t:x,ok:!!old[x]}))}) },{info:v=>ZAJ.je(t.project)&&t.id&&v.project!==t.project?'Ljudi na starom projektu više neće vidjeti ovaj zadatak.':ZAJ.je(v.project)?'Ovaj zadatak vide svi na projektu.':'',extra:wdel(t.id)});
+    save({flex:'yes',st:'todo',...t,...v,kind:'task',cat:'ps',id:t.id||newId(),dur,min:Math.min(dur,30),prio:+v.prio,subs:wtKoraci(v.subs,t)}) },{info:v=>ZAJ.je(t.project)&&t.id&&v.project!==t.project?'Ljudi na starom projektu više neće vidjeti ovaj zadatak.':ZAJ.je(v.project)?'Ovaj zadatak vide svi na projektu.':'',extra:wdel(t.id)});
 }
 function wschedForm(id){ const t = items[id]; if (!t) return;
   form('Kad ćeš to raditi?',[{name:'date',half:1,label:'Dan',type:'date',value:t.date&&t.date>=today()?t.date:today()},{name:'time',half:1,label:'Vrijeme (prazno = samo nađe)',type:'time',value:t.time},{name:'dur',label:'Koliko dugo (min)',type:'number',value:t.dur||60},flexField(flexOf(t))],v=>{
@@ -86,8 +93,8 @@ const subI = t => t.subs?.length>0 && h('span',{className:'mini2'}, ico('list'),
 const repI = t => t.rep && !t.doneOn && h('span',{className:'mini2',title:REP[t.rep]}, ico('rep'), huge()?'':REP[t.rep].toLowerCase());
 function trow(t, o={}){
   const name = h('button',{type:'button',className:'tname',onclick:()=>openTask(t.id)}, h('span',{textContent:t.title}));
-  if (huge() && !o.compact) return h('div',{className:'tr2'+(t.doneOn?' fin':'')+(o.proj?' wp':'')}, bSt(t), h('div',{className:'tcell'}, name, subI(t), repI(t), bWho(t)), o.proj && h('div',{className:'tcell'}, pTag(t.project)), bDue(t), bPrio(t,true), bTime(t), bPlan(t));
-  return h('div',{className:'tr3'+(t.doneOn?' fin':'')}, bSt(t), h('div',{className:'grow'}, name, h('div',{className:'tmeta'}, o.proj!==false && pTag(t.project), bDue(t), bPrio(t), bWho(t), subI(t), repI(t), bPlan(t))));
+  if (huge() && !o.compact) return h('div',{className:'tr2'+(t.doneOn?' fin':'')+(o.proj?' wp':'')}, bSt(t), h('div',{className:'tcell'}, name, subI(t), repI(t), bWho(t), bLok(t)), o.proj && h('div',{className:'tcell'}, pTag(t.project)), bDue(t), bPrio(t,true), bTime(t), bPlan(t));
+  return h('div',{className:'tr3'+(t.doneOn?' fin':'')}, bSt(t), h('div',{className:'grow'}, name, h('div',{className:'tmeta'}, o.proj!==false && pTag(t.project), bDue(t), bPrio(t), bWho(t), bLok(t), subI(t), repI(t), bPlan(t))));
 }
 function addRow(key, o){ const i = h('input',{id:'wadd-'+key,type:'text',maxLength:200,placeholder:'Dodaj zadatak',ariaLabel:'Dodaj zadatak: '+(o.label||''),autocomplete:'off'});
   return h('form',{className:'addrow',onsubmit:e=>{ e.preventDefault(); const t = i.value.trim(); if (!t) return i.focus(); i.value = ''; i.blur(); const {label,...x} = o; save({id:newId(),kind:'task',cat:'ps',title:t,project:V.wp||'',goal:'',prio:2,dur:60,min:30,flex:'yes',st:'todo',subs:[],date:'',time:'',due:'',start:'',...x}); $('wadd-'+key)?.focus() }}, ico('plus'), i, h('button',{textContent:'Dodaj',className:'p'})) }
@@ -141,7 +148,7 @@ function renderPs(root){
   ({pregled:wHome,popis:wList,ploca:wBoard,crta:wGantt,ciljevi:wGoals,projekti:wProjs,vrijeme:wTime}[V.wv])(main);
 }
 function projInfo(p){ const l = wtasks().filter(t=>t.project===p.id), d = l.filter(t=>t.doneOn).length, m = spent(x=>x.project===p.id), g = goalsW().filter(x=>x.project===p.id&&!x.doneOn);
-  return h('div',{className:'box'}, h('div',{className:'sp'}, h('span',{className:'mute',textContent:[p.client,PST[p.st||'on'],p.due&&'rok '+dueT(p.due).toLowerCase(),m&&(ZAJ.je(p.id)?'tvoje vrijeme ':'utrošeno ')+mins(m)].filter(Boolean).join(' · ')}), h('span',{className:'num',textContent:d+'/'+l.length})), h('div',{className:'meter'}, h('i',{style:`width:${l.length?d/l.length*100:0}%;background:${pCol(p)}`})), ...g.map(x=>h('div',{className:'sp',style:'font-size:15px'}, h('span',{className:'row nw'}, ico('goal'), x.title), h('span',{className:'num',textContent:Math.round(goalProg(x).p*100)+' %'}))), p.note && noteEl(p.note)) }
+  return h('div',{className:'box'}, h('div',{className:'sp'}, h('span',{className:'mute',textContent:[p.client,PST[p.st||'on'],p.due&&'rok '+dueT(p.due).toLowerCase(),m&&(ZAJ.je(p.id)?'tvoje vrijeme ':'utrošeno ')+mins(m)].filter(Boolean).join(' · ')}), h('span',{className:'num',textContent:d+'/'+l.length})), h('div',{className:'meter'}, h('i',{style:`width:${l.length?d/l.length*100:0}%;background:${pCol(p)}`})), ...g.map(x=>h('div',{className:'sp',style:'font-size:15px'}, h('span',{className:'row nw'}, ico('goal'), x.title), h('span',{className:'num',textContent:Math.round(goalProg(x).p*100)+' %'}))), p.note && noteEl(p.note), window.racun && !p.demo && h('div',{}, btn('Kopije projekta',()=>open('kopije',p.id)))) }
 
 /* pregled s karticama */
 function wHome(root){
@@ -183,7 +190,7 @@ function wBoard(root){
   root.append(h('div',{className:'board'}, ...ks.map((s,i)=>{ let l = all.filter(x=>wst(x)===s).sort(wsort); if (s==='done') l = l.filter(x=>x.doneOn>=addDays(t,-14)).sort((a,b)=>a.doneOn<b.doneOn?1:-1);
     return h('section',{className:'bcol '+SC[s],ondragover:e=>{ e.preventDefault(); e.currentTarget.classList.add('over') },ondragleave:e=>{ if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over') },ondrop:e=>{ e.preventDefault(); e.currentTarget.classList.remove('over'); const x = items[e.dataTransfer.getData('text/plain')]; if (x?.cat==='ps' && wst(x)!==s) setSt(x,s) }}, h('div',{className:'sp'}, pill2(s), h('span',{className:'num mute',textContent:l.length})),
       ...l.map(x=>h('div',{className:'bcard'+(x.doneOn?' fin':''),draggable:true,ondragstart:e=>{ e.dataTransfer.setData('text/plain',x.id); e.dataTransfer.effectAllowed = 'move' }}, !V.wp && pTag(x.project), h('button',{type:'button',className:'tname',onclick:()=>openTask(x.id)}, h('span',{textContent:x.title})), x.subs?.length>0 && h('div',{className:'meter',style:'height:5px'}, h('i',{style:`width:${subN(x)/x.subs.length*100}%`})),
-        h('div',{className:'tmeta'}, bDue(x), bPrio(x), bWho(x), subI(x), repI(x), h('span',{className:'grow'}), i>0 && ibtn('l',`Pomakni u ${WST[ks[i-1]]}: ${x.title}`,()=>setSt(x,ks[i-1])), i<3 && ibtn('r',`Pomakni u ${WST[ks[i+1]]}: ${x.title}`,()=>setSt(x,ks[i+1]))))), s!=='done' && addRow('b'+s,{label:WST[s],st:s})) })));
+        h('div',{className:'tmeta'}, bDue(x), bPrio(x), bWho(x), bLok(x), subI(x), repI(x), h('span',{className:'grow'}), i>0 && ibtn('l',`Pomakni u ${WST[ks[i-1]]}: ${x.title}`,()=>setSt(x,ks[i-1])), i<3 && ibtn('r',`Pomakni u ${WST[ks[i+1]]}: ${x.title}`,()=>setSt(x,ks[i+1]))))), s!=='done' && addRow('b'+s,{label:WST[s],st:s})) })));
 }
 
 /* vremenska crta */
@@ -205,18 +212,19 @@ function wGoals(root){
 function wProjs(root){
   const all = projs(); root.append(h('div',{className:'row'}, btn('Novi projekt',()=>open('wproj'),'p'))); if (!all.length) root.append(mute('Projekt okuplja zadatke, rok, bilješke i utrošeno vrijeme.'));
   root.append(h('div',{className:'dash two2'}, ...all.map(p=>{ const l = wtasks().filter(t=>t.project===p.id), d = l.filter(t=>t.doneOn).length, k = l.filter(late).length; return h('button',{type:'button',className:'box pcard',onclick:()=>pickProj(p.id)}, h('span',{className:'sp'}, h('span',{className:'row nw'}, h('i',{className:'sq',style:'background:'+pCol(p)}), h('b',{textContent:p.title}), ZAJ.je(p.id) && ico('ljudi')), k>0 && h('span',{className:'st s-late',textContent:'kasni '+k})), h('span',{className:'mute',textContent:[p.client,PST[p.st||'on'],p.due&&'rok '+short(p.due)].filter(Boolean).join(' · ')}), h('span',{className:'meter'}, h('i',{style:`width:${l.length?d/l.length*100:0}%;background:${pCol(p)}`})), h('span',{className:'mute',textContent:l.length?`zadaci: ${d} od ${l.length}`:'još nema zadataka'})) })));
+  if (window.racun) root.append(h('div',{className:'row'}, btn('Obrisani projekti',()=>open('obrisani'))));
 }
 /* linkovi u bilješkama */
 function noteEl(s){ const p = h('p',{className:'body-text'}); for (const x of s.split(/(https?:\/\/[^\s<>"]+)/)) p.append(/^https?:\/\//.test(x) ? h('a',{href:x,target:'_blank',rel:'noopener noreferrer',textContent:x}) : x); return p }
 
 /* stranica zadatka */
 function wTaskPage(root,t){
-  const zaj = ZAJ.je(t.project), upd = o => save({...(items[t.id]||t),...o}), run = items.wrun?.task===t.id, min = spent(x=>x.task===t.id), subs = t.subs||[], add = h('input',{id:'wsub',type:'text',placeholder:'Novi korak',ariaLabel:'Novi korak',maxLength:200}), com = h('textarea',{id:'wcom',placeholder:'Upiši komentar ili što je dogovoreno',ariaLabel:'Komentar',maxLength:2000,style:'height:84px'});
+  const zaj = ZAJ.je(t.project), tudi = zaj && !!ZAJ.drugi(t), upd = o => save({...(items[t.id]||t),...o}), run = items.wrun?.task===t.id, min = spent(x=>x.task===t.id), subs = t.subs||[], add = h('input',{id:'wsub',type:'text',placeholder:'Novi korak',ariaLabel:'Novi korak',maxLength:200}), com = h('textarea',{id:'wcom',placeholder:'Upiši komentar ili što je dogovoreno',ariaLabel:'Komentar',maxLength:2000,style:'height:84px'});
   const prop = (n,ic,v) => h('div',{className:'prop'}, h('span',{className:'row nw mute'}, ico(ic), n), h('div',{}, v||'–')), log = t.log||[], kom = zaj ? ZAJ.komentari(t) : [], kadT = a => { const n = new Date(a); return short(iso(n))+' u '+fmt(n.getHours()*60+n.getMinutes()) };
-  root.append(h('div',{className:'crumb'}, ibtn('l','Natrag',()=>{ V.wt = null; render() }), h('span',{className:'grow'}, pTag(t.project)||h('span',{className:'mute',textContent:'Bez projekta'})), btn('Uredi',()=>open('wtask',t))), h('h1',{textContent:t.title}));
-  const left = h('div',{className:'col',style:'gap:20px'}, h('div',{className:'box props'},
+  root.append(h('div',{className:'crumb'}, ibtn('l','Natrag',()=>{ V.wt = null; render() }), h('span',{className:'grow'}, pTag(t.project)||h('span',{className:'mute',textContent:'Bez projekta'})), !tudi && btn('Uredi',()=>open('wtask',t))), h('h1',{textContent:t.title}), ...[zaj && lokBox(t), zaj && ZAJ.moj(t) && obavBox()].filter(Boolean));
+  const left = h('div',{className:'col'+(tudi?' tudi':''),style:'gap:20px',inert:tudi}, h('div',{className:'box props'},
       prop('Stanje','goal',h('button',{type:'button',className:'st '+SC[wst(t)],ariaLabel:'Promijeni stanje, sada '+WST[wst(t)],textContent:WST[wst(t)],onclick:()=>open('wst',t.id)})), prop('Važnost','flag',bPrio(t,true)), zaj && prop('Tko radi','osoba',bWho(t,true)), prop('Rok','cal',h('button',{type:'button',className:'cell'+(late(t)?' warn':''),ariaLabel:'Promijeni rok',onclick:()=>open('wdue',t.id),textContent:t.due?(t.start?short(t.start)+' do ':'')+long(t.due)+(late(t)?', kasni':''):'Dodaj rok'})), prop(zaj?'Tvoj raspored':'Raspored','ob',bPlan(t)), prop(zaj?'Tvoje vrijeme':'Vrijeme','clk',h('span',{className:'cell'+(min>t.dur?' warn':''),textContent:`${mins(min)} od ${mins(t.dur)}`})), prop(zaj?'Tvoj cilj':'Cilj','goal',items[t.goal]&&h('span',{className:'cell',textContent:items[t.goal].title})), t.rep && prop('Ponavljanje','rep',h('span',{className:'cell',textContent:REP[t.rep]}))),
-    h('div',{className:'row'}, !t.doneOn && (run ? btn('Zaustavi mjerenje',()=>stopRun(),'p') : btn('Počni raditi',()=>startRun(t.id),'p')), run && h('b',{className:'num',id:'wclock',role:'timer',style:'font-size:24px',textContent:clock((Date.now()-items.wrun.start)/1000)}), btn(t.doneOn?'Vrati kao neobavljeno':'Označi gotovim',()=>wDone(t)), btn('Upiši vrijeme',()=>open('wtime'))),
+    h('div',{className:'row'}, !t.doneOn && (run ? !zaj && btn('Zaustavi mjerenje',()=>stopRun(),'p') : btn('Počni raditi',()=>startRun(t.id),'p')), run && h('b',{className:'num',id:'wclock',role:'timer',style:'font-size:24px',textContent:clock((Date.now()-items.wrun.start)/1000)}), btn(t.doneOn?'Vrati kao neobavljeno':'Označi gotovim',()=>wDone(t)), btn('Upiši vrijeme',()=>open('wtime'))),
     sec('Opis', t.note ? h('div',{className:'box'}, noteEl(t.note)) : h('div',{}, btn('Dodaj opis',()=>open('wtask',t)))),
     sec('Koraci'+(subs.length?` (${subN(t)} od ${subs.length})`:''), h('div',{className:'grp'}, subs.length>0 && h('div',{className:'meter',style:'height:5px;margin:4px 14px 8px'}, h('i',{style:`width:${subN(t)/subs.length*100}%`})), ...subs.map((s,i)=>h('div',{className:'sub2'+(s.ok?' fin':'')}, h('button',{type:'button',className:'stb '+(s.ok?'s-done':'s-todo'),ariaLabel:(s.ok?'Vrati: ':'Obavljeno: ')+s.t,onclick:()=>upd({subs:subs.map((x,n)=>n===i?{...x,ok:!x.ok}:x)})}, h('i',{}, s.ok && svg('ok'))), h('span',{className:'grow',textContent:s.t}), ibtn('x','Obriši korak: '+s.t,()=>upd({subs:subs.filter((_,n)=>n!==i)})))), h('form',{className:'addrow',onsubmit:e=>{ e.preventDefault(); const x = add.value.trim(); if (!x) return; add.blur(); upd({subs:[...subs,{t:x,ok:false}]}); $('wsub')?.focus() }}, ico('plus'), add, h('button',{className:'p',textContent:'Dodaj'})))));
   const right = sec('Komentari', h('div',{className:'box'}, ...(log.length?log.map((c,i)=>h('div',{className:'com'}, h('div',{className:'sp'}, h('span',{className:'mute',textContent:c.d}), ibtn('x','Obriši komentar',arm(()=>upd({log:log.filter((_,n)=>n!==i)})))), noteEl(c.t))):zaj?[]:[mute('Ovdje bilježiš napredak i dogovore. Ostaju uz zadatak.')]), ...(zaj?kom.map(c=>h('div',{className:'com'}, h('div',{className:'sp'}, h('span',{className:'row nw mute'}, av(c.by===ZAJ.ja()?settings.name:ZAJ.ime(t.project,c.by)), ZAJ.ime(t.project,c.by)+', '+kadT(c.at)), (c.by===ZAJ.ja()||ZAJ.p(t.project).vl) && ibtn('x','Obriši komentar',arm(()=>remove(c.id)))), noteEl(c.t))):[]), zaj && !log.length && !kom.length && mute('Ovdje se dogovarate. Komentare vide svi na projektu.'), h('form',{style:'gap:8px',onsubmit:e=>{ e.preventDefault(); const x = com.value.trim(); if (!x) return; com.value = ''; com.blur(); if (zaj) return save({id:newId(),kind:'wkom',project:t.project,task:t.id,t:x}); const n = new Date(); upd({log:[...log,{t:x,d:short(iso(n))+' u '+fmt(n.getHours()*60+n.getMinutes())}].slice(-200)}) }}, com, h('div',{}, h('button',{textContent:'Dodaj komentar'})))));

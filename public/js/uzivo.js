@@ -128,14 +128,15 @@ const OBAV = (() => {
     if (s){ const a = s.options?.applicationServerKey && new Uint8Array(s.options.applicationServerKey); if (!a || a.length!==k.length || a.some((x,i)=>x!==k[i])){ await s.unsubscribe(); s = null } }
     s ||= await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k}); await zovi('prijavi',{endpoint:s.endpoint}) }
   return {moze, stanje:()=>moze()?Notification.permission:'nema',
-    ukljuci:async()=>{ try { if (await Notification.requestPermission()!=='granted'){ render(); return toast('Obavijesti nisu uključene.') } await prijavi(); await OBAV.zakazi(); toast('Obavijesti su uključene.') } catch(e){ toast('Obavijesti se sad ne mogu uključiti. Pokušaj kasnije.') } V.tab==='live' ? drawLive() : render() },
+    ukljuci:async()=>{ try { if (await Notification.requestPermission()!=='granted'){ render(); return toast('Obavijesti nisu uključene.') } await prijavi(); await OBAV.zakazi(); toast('Obavijesti su uključene.') } catch(e){ toast('Obavijesti se sad ne mogu uključiti. Pokušaj kasnije.') } if (window.racun && typeof ZAJ!=='undefined') ZAJ.podsjeti(); V.tab==='live' ? drawLive() : render() },
     zakazi:async()=>{ if (!moze() || Notification.permission!=='granted') return; try { if (L) await prijavi(); await zovi('trening',{at:L?Math.round(L.rok):null}) } catch(e){} },
+    rad:async n=>{ if (!moze() || Notification.permission!=='granted') return; try { if (n) await prijavi(); await zovi('rad',{at:n?Math.round(n.at):null,title:n?.title||''}) } catch(e){} },
     odjavi:async()=>{ if (!moze()) return; try { const s = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription(); if (s){ await zovi('odjavi',{endpoint:s.endpoint}).catch(()=>{}); await s.unsubscribe() } } catch(e){} }};
 })();
 function obavBox(post){ const s = OBAV.stanje(), ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone; if (s==='granted' && !post) return null;
-  const k = (...a) => h('div',{className:'card obav'}, h('b',{textContent:'Podsjetnik za trening'}), ...a);
-  if (s==='granted') return k(mute('Uključen. Javim ti ako trening potraje dulje od predviđenog.'));
-  if (s==='default') return k(mute('Javim ti ako zaboraviš ugasiti trening, i kad je aplikacija zatvorena.'), h('div',{}, btn('Uključi obavijesti',()=>OBAV.ukljuci())));
+  const k = (...a) => h('div',{className:'card obav'}, h('b',{textContent:'Podsjetnici'}), ...a);
+  if (s==='granted') return k(mute('Uključeni. Javim ti ako zaboraviš ugasiti trening ili završiti rad na zajedničkom zadatku.'));
+  if (s==='default') return k(mute('Javim ti ako zaboraviš ugasiti trening ili završiti rad na zajedničkom zadatku, i kad je aplikacija zatvorena.'), h('div',{}, btn('Uključi obavijesti',()=>OBAV.ukljuci())));
   if (s==='denied') return post ? k(mute('Obavijesti su blokirane. Dopusti ih za ovu stranicu u postavkama preglednika ili mobitela.')) : null;
   return ios ? k(mute('Za obavijesti na iPhoneu dodaj aplikaciju na početni zaslon i otvori je odande.')) : null }
-navigator.serviceWorker?.addEventListener('message',e=>{ if (e.data==='trening' && ready && L){ L.rok = Math.min(L.rok||0,Date.now()); go('live'); rokT = 0; tick() } });
+navigator.serviceWorker?.addEventListener('message',e=>{ if (e.data==='rad' && ready){ const t = wtasks().find(x=>ZAJ.moj(x)); if (t) openTask(t.id); setTimeout(ZAJ.nadzor,400) } if (e.data==='trening' && ready && L){ L.rok = Math.min(L.rok||0,Date.now()); go('live'); rokT = 0; tick() } });

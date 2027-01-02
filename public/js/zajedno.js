@@ -32,12 +32,46 @@ const ZAJ = (() => {
     if (o.kind==='task'){ if (d.doneOn && !cur?.doneOn) d.doneBy = ja(); if (!d.doneOn) delete d.doneBy }
     if (o.kind==='wkom'){ d.by = ja(); d.at ||= Date.now() }
     p.docs[o.id] = {...d,kind:o.kind}; oznaci(p,o.id) }
+  /* ---- rad na zadatku: zaključavanje ----
+     Dok netko radi na zajedničkom zadatku, drugi ga ne mogu mijenjati. Zaključavanje drži poslužitelj i traje najviše 2 sata. Nakon 45 minuta pita radi li osoba još. */
+  const PITAJ = 45*6e4; let sila = false, forma = null, nadz = false;
+  const lok = t => { const l = t && S().p[t.project]?.lok?.[t.id]; return l && l.until>Date.now() ? l : null }, drugi = t => { const l = lok(t); return l && l.user!==ja() ? l : null }, moj = t => { const l = lok(t); return l && l.user===ja() ? l : null };
+  const sat = a => { const d = new Date(a); return fmt(d.getHours()*60+d.getMinutes()) }, tkoRadi = (pid,l) => `${ime(pid,l.user)} radi na ovom zadatku od ${sat(l.start)}. Kad završi, moći ćeš ga mijenjati, najkasnije u ${sat(l.until)}.`;
+  const smeta = t => { const l = drugi(t); if (l) toast(tkoRadi(t.project,l)); return !!l };
+  const mjesno = (l,now) => { const o = Date.now()-now; return {user:l.user,k:l.k,start:l.start+o,until:l.until+o} };
+  const podsjeti = () => { const s = S(); let naj = null; for (const pid in s.p) for (const id in s.p[pid].lok||{}) if (s.p[pid].lok[id].user===ja()){ const at = s.pit?.[id] || s.p[pid].lok[id].start+PITAJ; if (!naj || at<naj.at) naj = {at,title:s.p[pid].docs[id]?.title||''} } OBAV.rad(naj) };
+  async function uzmi(t,k){ if (smeta(t)) return false; const pid = t.project;
+    try { const r = await zovi('/radi',{project:pid,task:t.id,k}), s = S(), p = s.p[pid]; if (!p) return false; (p.lok ||= {})[t.id] = mjesno(r.lock,r.now); s.pustiti = (s.pustiti||[]).filter(x=>x[1]!==t.id); (s.pit ||= {})[t.id] ||= Date.now()+PITAJ; zapisi(); podsjeti(); await syncUI(); return !!items[t.id] }
+    catch(e){ if (e.code==='locked'){ await syncUI(); if (!smeta(t)) toast('Netko upravo radi na ovom zadatku.') } else if (e.code==='gone'){ toast('Ovaj zadatak više ne postoji.'); syncUI() } else toast(errZ(e)); render(); return false } }
+  /* ako nema interneta, otključavanje pričeka vezu; u najgorem slučaju poslužitelj sam otključa nakon 2 sata */
+  function oslobodi(pid,id){ const s = S(); if (s.p[pid]?.lok?.[id]?.user===ja()) delete s.p[pid].lok[id]; if (s.pit) delete s.pit[id]; (s.pustiti ||= []).push([pid,id]); zapisi(); podsjeti(); plan(150) }
+  const zavrsi = id => { const t = items[id]; if (items.wrun?.task===id) stopRun(); else if (t && moj(t)) oslobodi(t.project,id); render() };
+  const kS = () => 'moj-dan-zaj-skica:'+ja(), skica = v => { try { if (v===undefined) return JSON.parse(localStorage.getItem(kS())); v ? localStorage.setItem(kS(),J(v)) : localStorage.removeItem(kS()) } catch(e){ return null } };
+  async function uredi(t){ cur = null; if (await uzmi(t,'uredi')) open('wtask',items[t.id]) }
+  const otvorena = t => { forma = {pid:t.project,id:t.id,o:wtPolja(t)} };
+  $('dlg').addEventListener('close',()=>{ const f = forma; if (!f || $('dlg').open) return; forma = null; skica(null); const l = S().p[f.pid]?.lok?.[f.id]; if (l?.user===ja() && l.k!=='rad') oslobodi(f.pid,f.id) });
+  /* prošla su 2 sata: spremi sve što je upisano i oslobodi zadatak, bez oznake da je dovršen */
+  function istekao(pid,id){ const f = forma?.id===id ? forma : null, sk = f ? {v:drafts['wtask:'+id],o:f.o} : skica()?.id===id ? skica() : null, t = items[id];
+    sila = true; try { if (t && sk?.v) wtSpremi(t,sk.v,sk.o) } finally { sila = false } skica(null); delete drafts['wtask:'+id]; if (f){ forma = null; if ($('dlg').open) $('dlg').close() }
+    if (items.wrun?.task===id) stopRun(true); oslobodi(pid,id); S().istek = id; zapisi(); render() }
+  function napusteno(k){ const t = items[k.id]; skica(null); if (t && k.v){ sila = true; try { wtSpremi(t,k.v,k.o) } finally { sila = false } render(); toast(`Spremljene su nedovršene izmjene na „${t.title}“.`) } const l = S().p[k.pid]?.lok?.[k.id]; if (l?.user===ja() && l.k!=='rad') oslobodi(k.pid,k.id) }
+  function nadzor(){ if (!ready || !ja() || nadz) return; nadz = true; try { const s = S(), n = Date.now();
+    /* upisano se čuva i na uređaju; ako je aplikacija zatvorena usred uređivanja, spremi se kad se opet otvori */
+    if (forma) skica({...forma,v:drafts['wtask:'+forma.id]||null,kad:n}); else { const k = skica(); if (k && n-(k.kad||0)>15e3) napusteno(k) }
+    for (const pid in s.p) for (const id of Object.keys(s.p[pid].lok||{})){ const l = s.p[pid].lok[id]; if (l.user!==ja()) continue; if (n>=l.until) istekao(pid,id); else if (n>=(s.pit?.[id]||l.start+PITAJ) && !document.hidden) pitajRad(id) }
+    const r = items.wrun, t = r && items[r.task]; if (t && s.p[t.project] && n-r.start>=72e5) istekao(t.project,t.id);
+    if (s.istek && !document.hidden && !$('dlg').open && !isNewbie() && !V.vodic){ const x = items[s.istek]; delete s.istek; zapisi(); if (x) open('radkraj',x.id) } } finally { nadz = false } }
+  const josRadim = (id,za=PITAJ) => { (S().pit ||= {})[id] = Date.now()+za; zapisi(); podsjeti() };
+  function pitajRad(id){ if (forma?.id===id){ const f = $('dlg').querySelector('form'); if (!f || f.querySelector('.josr')) return; const b = h('div',{className:'card josr',role:'alert'}, h('b',{textContent:'Još uređuješ?'}), mute('Dok je ovo otvoreno, drugi ne mogu mijenjati zadatak.'), h('div',{className:'row'}, btn('Još uređujem',()=>{ josRadim(id); b.remove() },'p'), btn('Spremi i završi',()=>{ f.requestSubmit(); setTimeout(()=>{ if (!$('dlg').open) zavrsi(id) },60) }))); f.prepend(b); f.scrollIntoView(); return } if (!$('dlg').open) open('josrad',id) }
+  setInterval(nadzor,4000); document.addEventListener('visibilitychange',()=>{ if (!document.hidden) setTimeout(nadzor,900) });
+
   /* pozivaju se iz save() i remove() */
   function hvata(o,quiet){ const p = S().p, pid = o.kind==='wproj' ? (p[o.id]?o.id:'') : (o.kind==='task' && o.cat==='ps' || o.kind==='wkom') && p[o.project] ? o.project : '', old = gdje(o.id); if (!pid && !old) return false;
+    if (old && o.kind==='task' && !sila){ const l = drugi({id:o.id,project:old}); if (l){ const z = samo('task',snim.get(o._v)||cisti(p[old].docs[o.id],old,o.id)), n = samo('task',o); if (pid!==old || POLJA.task.some(k=>J(z[k])!==J(n[k]))) toast(tkoRadi(old,l)); if (pid===old) spremiMoje(o); items[o.id] = slozi(old,o.id,items['moj-'+o.id]); if (!quiet) render(); return true } }
     if (old && old!==pid){ if (o.kind==='task') o.log = [...(o.log||[]),...uLog(old,ZAJ.komentari({id:o.id,project:old}))].slice(-200); makniDok(old,o.id); delete o._v; delete o.who }
     if (!pid){ mojZapis(o.id); for (const k of ['who','doneBy','_v']) delete o[k]; zapisi(); plan(); return false }
     stavi(o,pid); if (o.kind==='task') spremiMoje(o); if (ima(window.racun.docs(),o.id)) write(o.id,d=>d.delete(),''); zapisi(); items[o.id] = slozi(pid,o.id,items['moj-'+o.id]); plan(); if (!quiet) render(); return true }
-  function brise(id,quiet){ const pid = gdje(id); if (!pid) return false; if (id===pid) return true; makniDok(pid,id); mojZapis(id); delete items[id]; zapisi(); plan(); if (!quiet) render(); return true }
+  function brise(id,quiet){ const pid = gdje(id); if (!pid) return false; if (id===pid) return true; if (smeta({id,project:pid})) return true; makniDok(pid,id); mojZapis(id); delete items[id]; zapisi(); plan(); if (!quiet) render(); return true }
 
   /* slanje i primanje */
   const razlika = (id,d,b) => { if (!d) return {id,del:true}; const s = samo(d.kind,d); if (!b) return {id,kind:d.kind,set:s}; const set = {}, unset = []; for (const k of POLJA[d.kind]) if (J(s[k])!==J(b[k])){ if (s[k]===undefined) unset.push(k); else set[k] = s[k] } return Object.keys(set).length || unset.length ? {id,set,unset} : null };
@@ -56,16 +90,21 @@ const ZAJ = (() => {
         const r = await zovi('',{projects}); if (ja()!==uid) return false; const z = S(), sad = new Set(r.projects.map(p=>p.id)); dalje = false; veza = true; kad = Date.now();
         for (const pid of Object.keys(z.p)) if (!sad.has(pid)){ diraj = true; z.p[pid].gasim ? vrati(pid,Object.entries(z.p[pid].docs)) : pusti(pid,z.p[pid].izlaz?'':'Projekt „{x}“ se više ne dijeli s tobom.') }
         for (const q of r.projects){ const novi = !z.p[q.id], p = z.p[q.id] ||= {rev:0,docs:{},base:{},out:{}}, meta = J([p.ljudi,p.cekaju,p.vl]);
+          const zak = new Set(q.locked||[]); for (const x of zak) delete posl[q.id+' '+x];
           for (const d of q.docs||[]) if (primiDok(p,d,posl[q.id+' '+d.id])) diraj = true;
-          if (q.rev!==undefined) p.rev = q.rev; p.vl = q.owner===uid; p.ljudi = q.members; p.cekaju = q.asked; if (novi || meta!==J([p.ljudi,p.cekaju,p.vl])) diraj = true; if (q.more || Object.keys(p.out).length && !q.full) dalje = true; if (q.full) toast('Zajednički projekt je pun. Obriši stare zadatke.');
+          if (q.rev!==undefined) p.rev = q.rev; p.vl = q.owner===uid; p.ljudi = q.members; p.cekaju = q.asked; if (novi || meta!==J([p.ljudi,p.cekaju,p.vl])) diraj = true; if (q.more || Object.keys(p.out).some(x=>!zak.has(x)) && !q.full) dalje = true; delete p.gasim;
+          if (q.locks){ const L = {}, st0 = p.lok||{}, cek = (z.pustiti||[]).map(x=>x[1]), opis = o => Object.keys(o).sort().map(k=>k+o[k].user+o[k].k).join(); for (const l of q.locks) if (!(l.user===uid && cek.includes(l.task))){ const m = mjesno(l,q.now), s0 = st0[l.task]; L[l.task] = s0 && s0.user===m.user && Math.abs(s0.start-m.start)<8e3 ? {...s0,k:m.k} : m }
+            /* moj rad koji je istekao dok aplikacija nije bila otvorena */
+            for (const id in st0) if (!L[id] && st0[id].user===uid && st0[id].until<=Date.now()+3e3) L[id] = {...st0[id],until:0}; if (opis(st0)!==opis(L)) diraj = true; p.lok = L } if (q.full) toast('Zajednički projekt je pun. Obriši stare zadatke.');
           if (pocisti(q.id)) diraj = true }
         const pr = r.friends.sort((a,b)=>a.name.localeCompare(b.name,'hr')), stari = z.prijatelji, pz = r.asks;
         if (J(stari)!==J(pr) || J(z.pozivi)!==J(pz)) diraj = true;
         if (stari) for (const x of pr) if (!stari.some(y=>y.id===x.id)) toast(`${x.name} i ti ste sad povezani.`);
         for (const x of pz) if (!z.pozivi.some(y=>y.project===x.project)) toast(`${x.from} te poziva na projekt „${x.title}“.`);
         z.prijatelji = pr; z.pozivi = pz; zapisi();
+        for (const x of [...(z.pustiti||[])]){ try { if (z.p[x[0]]) await zovi('/radi',{project:x[0],task:x[1],stop:true}) } catch(e){ if (!e.status || e.status>=500) break } const y = S(); y.pustiti = (y.pustiti||[]).filter(v=>v[1]!==x[1]); zapisi() }
       }
-      if (diraj) window.racun.osvjezi(); return true;
+      if (diraj) window.racun.osvjezi(); setTimeout(nadzor,50); return true;
     } catch(e){ veza = !!e.status; if (!e.status || e.status>=500) plan(30000); return false } finally { busy = false; if (jos){ jos = false; plan(200) } }
   }
   /* zadaci ovog projekta koji su ostali u osobnoj bazi (npr. dodani na drugom uređaju bez interneta) idu u zajedničku */
@@ -82,19 +121,20 @@ const ZAJ = (() => {
     const p = z.p[pid] = {rev:r.rev,vl:true,ljudi:[{id:ja(),name:settings.name}],cekaju:[],docs:{},base:{},out:{}}; for (const d of r.docs) if (d.data) p.docs[d.id] = p.base[d.id] = JSON.parse(d.data);
     for (const o of [items[pid],...wtasks().filter(x=>x.project===pid)]){ if (!o) continue; if (slika[o.id]!==J(samo(o.kind,o)) || !p.docs[o.id]) stavi(o,pid); if (o.kind==='task') spremiMoje(o); write(o.id,d=>d.delete(),'') } zapisi(); window.racun.osvjezi();
   });
-  const prestani = async pid => { if (!await syncUI()) throw Error('veza'); return sam(async()=>{ const p = S().p[pid]; if (!p) return; p.gasim = true; zapisi(); try { const r = await zovi('/ugasi',{project:pid}); vrati(pid,r.docs.map(d=>[d.id,JSON.parse(d.data)])); render() } catch(e){ if (S().p[pid]){ delete S().p[pid].gasim; zapisi() } throw e } }) };
+  const prestani = async pid => { if (!await syncUI()) throw Error('veza'); return sam(async()=>{ const p = S().p[pid]; if (!p) return; p.gasim = true; zapisi(); try { const r = await zovi('/ugasi',{project:pid}); vrati(pid,r.docs.map(d=>[d.id,JSON.parse(d.data)])); render() } catch(e){ /* ako odgovor nije stigao, sljedeća sinkronizacija vidi je li se projekt ugasio */ if (e.status && e.status<500 && S().p[pid]){ delete S().p[pid].gasim; zapisi() } throw e } }) };
 
   const ime = (pid,id) => id===ja() ? 'Ti' : S().p[pid]?.ljudi?.find(x=>x.id===id)?.name || (S().prijatelji||[]).find(x=>x.id===id)?.name || 'Bivši član';
-  const razmak = () => { const s = S(), n = Object.keys(s.p).length; return V.tab==='ps' ? n||s.pozivi.length ? 12e3 : 6e4 : n||s.prijatelji?.length ? 6e4 : 6e5 };
+  const razmak = () => { const s = S(), n = Object.keys(s.p).length; return V.tab==='ps' && (s.p[V.wp] || s.p[items[V.wt]?.project]) ? 6e3 : V.tab==='ps' ? n||s.pozivi.length ? 12e3 : 6e4 : n||s.prijatelji?.length ? 6e4 : 6e5 };
   setInterval(()=>{ if (ready && ja() && !document.hidden && Date.now()-kad>razmak() && veza) sync() },3000);
   addEventListener('online',()=>{ veza = true; plan(400) }); document.addEventListener('visibilitychange',()=>{ if (ja()) document.hidden ? ceka() && sync() : plan(300) });
   addEventListener('storage',e=>{ if (ja() && e.key===kljuc()){ st = null; window.racun.osvjezi() } });
   const ceka = () => Object.values(S().p).reduce((n,p)=>n+Object.keys(p.out).length,0);
   return {spoji,hvata,brise,sync:syncUI,plan,zovi,podijeli,prestani,pusti,ceka,ja,ime,gdje,
+    lok,drugi,moj,smeta,uzmi,uredi,otvorena,zavrsi,josRadim,nadzor,podsjeti,sat,tkoRadi, oslobodiAko:t=>{ if (moj(t)) oslobodi(t.project,t.id) }, izKopije:(pid,id,d)=>{ const o = cisti(d,pid,id); return o.kind==='task' ? {...o,...MOJE} : o },
     je:pid=>!!S().p[pid], p:pid=>S().p[pid]||null, prijatelji:()=>S().prijatelji||[], pozivi:()=>S().pozivi, bezVeze:()=>!veza, moje:t=>!t.who||!S().p[t.project]||t.who===ja(),
     odgovoreno:pid=>{ const s = S(); s.pozivi = s.pozivi.filter(x=>x.project!==pid); zapisi() }, izlazim:pid=>{ const p = S().p[pid]; if (p){ p.izlaz = true; zapisi() } }, povezan:()=>{ S().prijatelji ||= []; zapisi() },
     komentari:t=>Object.values(items).filter(x=>x.kind==='wkom'&&x.task===t.id&&x.project===t.project).sort((a,b)=>a.at-b.at),
-    ocisti:()=>{ clearTimeout(t); try { localStorage.removeItem(kljuc()) } catch(e){} st = null; cij = '' }};
+    ocisti:()=>{ clearTimeout(t); try { localStorage.removeItem(kljuc()); localStorage.removeItem(kS()) } catch(e){} st = null; cij = '' }};
 })();
 
 /* ---- sučelje ---- */
@@ -145,3 +185,26 @@ const whoForm = id => { const t = items[id], z = t && ZAJ.p(t.project); if (!z) 
 
 /* link s pozivom: pričeka prijavu i kraj upoznavanja */
 { const m = location.hash.match(/^#prijatelj=([A-Za-z0-9-]{10,14})$/); if (m){ let mir = 0; const c = setInterval(()=>{ if (!ready || !ZAJ.ja() || isNewbie() || V.vodic || $('dlg').open || document.hidden) return void(mir = 0); if (++mir<3) return; clearInterval(c); history.replaceState(null,'',location.pathname+location.search); open('zkod',m[1]) },700) } }
+
+/* ---- rad na zajedničkom zadatku: prozori i oznake ---- */
+const josRadForm = id => { const t = items[id], l = t && ZAJ.moj(t); if (!l) return $('dlg').close(); ZAJ.josRadim(id); sheet('Radiš li još na ovom zadatku?', mute(`„${t.title}“ držiš otvorenim od ${ZAJ.sat(l.start)}. Dok radiš, drugi ga ne mogu mijenjati.`), big('Još radim',`Najkasnije u ${ZAJ.sat(l.until)} rad se sam završi`,()=>{ ZAJ.josRadim(id); $('dlg').close() }), big('Završi rad','Izmjene su spremljene, zadatak nije označen dovršenim',()=>{ $('dlg').close(); ZAJ.zavrsi(id) })) };
+const radKrajForm = id => { const t = items[id]; if (!t) return $('dlg').close(); sheet('Rad je završen nakon 2 sata', mute(`Izmjene na „${t.title}“ su spremljene, a zadatak je opet slobodan za sve. Nije označen kao dovršen.`), !t.doneOn && btn('Nastavi raditi',()=>{ $('dlg').close(); startRun(id) },'p')) };
+const bLok = t => { const l = ZAJ.je(t.project) && ZAJ.lok(t); if (!l) return null; const n = ZAJ.ime(t.project,l.user); return h('span',{className:'lokr'}, ico('lokot'), n==='Ti'?'Ti radiš':n+' radi') };
+const lokBox = t => { const d = ZAJ.drugi(t), m = ZAJ.moj(t); if (d) return h('div',{className:'box lokb',role:'status'}, h('div',{className:'row nw'}, av(ZAJ.ime(t.project,d.user),'v'), h('p',{className:'grow',textContent:ZAJ.tkoRadi(t.project,d)}))); if (!m) return null;
+  return h('div',{className:'box lokb'}, h('div',{className:'sp'}, h('div',{className:'grow'}, h('b',{textContent:'Radiš na ovom zadatku'}), mute(`Dok ne završiš, drugi ga ne mogu mijenjati. Najkasnije u ${ZAJ.sat(m.until)} rad se sam završi.`)), btn('Završi rad',()=>ZAJ.zavrsi(t.id),'p'))) };
+
+/* ---- kopije projekta ---- */
+const KOPW = {novi:'Novi zadatak',izmjena:'Izmijenjen zadatak',gotov:'Dovršen zadatak',vracen:'Vraćen zadatak',brisan:'Obrisan zadatak',komentar:'Komentar',kombris:'Obrisan komentar',projekt:'Promijenjeni podaci projekta',pocetak:'Početna kopija',vraceno:'Vraćeno staro stanje'};
+const kopOpis = w => { const x = w.l[0]; if (!x) return 'Kopija'; if (w.l.some(y=>y.w==='pocetak')) return KOPW.pocetak; return KOPW[x.w]+(x.t && x.w!=='projekt' ? ` „${x.t}“` : '')+(w.n>1?` i još ${w.n-1}`:'') };
+const kopKad = a => { const d = new Date(a), k = iso(d); return (k===today()?'Danas':k===addDays(today(),-1)?'Jučer':short(k)+(k.slice(0,4)!==today().slice(0,4)?k.slice(0,4)+'.':''))+' u '+ZAJ.sat(a) };
+function kopijeForm(pid){ const p = items[pid]; if (!p) return $('dlg').close(); const box = h('div',{className:'card',style:'gap:0'}, mute('Učitavam…')); let sve = false;
+  sheet('Kopije projekta', mute('Kopija cijelog projekta sprema se pri svakoj izmjeni. Otvori kopiju da vidiš što je u njoj.'), box);
+  (async()=>{ try { await window.racun.sync(); await ZAJ.sync(); const {copies:l} = await window.racun.api('kopije',{project:pid}); const crtaj = () => box.replaceChildren(...(l.length?l.slice(0,sve?400:25).map(c=>h('button',{type:'button',className:'kop',onclick:()=>kopijaVidi(pid,c)}, h('b',{textContent:kopOpis(c.what)}), h('small',{textContent:[kopKad(c.t),c.user&&ZAJ.je(pid)&&ZAJ.ime(pid,c.user),`gotovo ${c.done} od ${c.tasks}`].filter(Boolean).join(' · ')}))):[mute('Još nema kopija. Prva nastaje s prvom izmjenom.')]), ...(l.length>25&&!sve?[btn('Prikaži sve',()=>{ sve = true; crtaj() })]:[])); crtaj() } catch(e){ box.replaceChildren(h('p',{className:'warn',textContent:errZ(e)})) } })() }
+async function kopijaVidi(pid,c){ try { const {docs} = await window.racun.api('kopija',{project:pid,id:c.id}), d = docs.map(([id,x])=>({...JSON.parse(x),id})), tl = d.filter(x=>x.kind==='task'), smije = !ZAJ.je(pid) || ZAJ.p(pid).vl;
+  sheet('Kopija: '+kopKad(c.t).toLowerCase(), h('div',{className:'card',style:'gap:0'}, ...(tl.length?tl.map(t=>h('div',{className:'kopz'+(t.doneOn?' fin':'')}, h('i',{className:'dt '+SC[t.doneOn?'done':['doing','wait'].includes(t.st)?t.st:'todo']}), h('span',{className:'grow',textContent:String(t.title||'')}), h('small',{textContent:t.doneOn?'gotovo':WST[t.st]?.toLowerCase()||''}))):[mute('U ovoj kopiji nema zadataka.')])),
+    smije ? btn('Vrati projekt na ovo stanje',arm(()=>vratiKopiju(pid,c.id,docs))) : mute('Projekt na staro stanje može vratiti samo vlasnik.'), smije && mute('Sadašnje stanje ostaje spremljeno kao kopija, pa se možeš i predomisliti.'), btn('Natrag na popis',()=>kopijeForm(pid))) } catch(e){ toast(errZ(e)) } }
+async function vratiKopiju(pid,id,docs){ try {
+  if (ZAJ.je(pid)){ await ZAJ.sync(); await window.racun.api('kopija/vrati',{project:pid,id}); await ZAJ.sync() }
+  else { const ima = new Set(docs.map(x=>x[0])); for (const t of wtasks()) if (t.project===pid && !ima.has(t.id)) remove(t.id,true); for (const [i,x] of docs){ const d = JSON.parse(x); if (i===pid ? d.kind==='wproj' : d.kind==='task') save(d.cat||d.kind==='wproj' ? {...d,id:i} : ZAJ.izKopije(pid,i,d),true) } await window.racun.sync() }
+  $('dlg').close(); render(); toast('Projekt je vraćen na odabrano stanje.') } catch(e){ toast(e.code==='locked'?'Netko upravo radi na zadatku u ovom projektu. Pričekaj da završi.':errZ(e)) } }
+async function obrisaniForm(){ const box = h('div',{className:'card',style:'gap:0'}, mute('Učitavam…')); sheet('Obrisani projekti', box); try { await window.racun.sync(); const l = (await window.racun.api('kopije',{})).gone.filter(x=>!ZAJ.je(x.project)&&!items[x.project]); box.replaceChildren(...(l.length?l.map(x=>h('div',{className:'it'}, h('div',{className:'grow'}, h('b',{textContent:x.title||'Projekt'}), mute('Zadnja kopija: '+kopKad(x.t).toLowerCase())), gumbS('Vrati',async()=>{ const {docs} = await window.racun.api('kopija',{project:x.project,id:x.id}); await vratiKopiju(x.project,x.id,docs) }))):[mute('Nema obrisanih projekata s kopijom.')])) } catch(e){ box.replaceChildren(h('p',{className:'warn',textContent:errZ(e)})) } }
