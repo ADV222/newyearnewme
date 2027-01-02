@@ -64,7 +64,7 @@ function usualWake(except){
 const slept = key => settings.sleeps?.[key] && settings.wakes[key] ? (hm(settings.wakes[key])-hm(settings.sleeps[key])+1440)%1440 : null;
 
 /* ---- stavke dana ---- */
-const CAT = {tr:'Trening',ed:'Edukacija',ps:'Posao',ob:'Obaveze'};
+const CAT = {tr:'Trening',ed:'Osobni kutak',ps:'Posao',ob:'Obaveze'};
 const FLEX = {no:'Neodgodivo',maybe:'Potencijalno odgodivo',yes:'Odgodivo'};
 const catOf = it => it.cat || (/^Učenje:/.test(it.title)?'ed':'ob');
 const flexOf = it => it.flex || (it.kind==='event'||it.time?'no':'yes');

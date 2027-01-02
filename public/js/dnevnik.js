@@ -1,0 +1,48 @@
+/* ---- osobni kutak: dnevnik i učenje ---- */
+const OCJ = ['','Jako loš','Loš','Loš','Slabiji','Onako','Dobar','Dobar','Vrlo dobar','Odličan','Savršen'];
+const RASP = ['Mir','Radost','Ponos','Zahvalnost','Uzbuđenje','Umor','Stres','Tuga','Ljutnja','Briga','Dosada'];
+const PITANJA = [['naj','Najbolji dio dana'],['hvala','Na čemu si zahvalan'],['sutra','Što bi sutra drugačije']];
+/* zapis koji se upravo piše: sprema se i prije svakog prelaska na drugi zaslon */
+let dnCeka = null; const dnSpremi = () => { const f = dnCeka; dnCeka = null; f?.() };
+addEventListener('pagehide',()=>dnSpremi()); document.addEventListener('visibilitychange',()=>{ if (document.hidden) dnSpremi() });
+const dnId = k => 'dn-'+k, dnev = k => items[dnId(k)], dnevnici = () => kind('dnevnik').sort((a,b)=>a.date<b.date?1:-1);
+const dnPrazan = z => !z || !(z.ocj || z.tekst || z.rasp?.length || z.foto?.length || PITANJA.some(([p])=>z[p]));
+function renderEd(root){
+  if (V.topic || V.lesson) V.ko = 'uci'; V.ko ||= 'dnevnik';
+  if (!V.topic && !V.lesson) root.append(naslov('Osobni kutak'), seg([['dnevnik','Dnevnik'],['uci','Učenje']],V.ko,k=>{ dnSpremi(); V.ko = k; render() }));
+  V.ko==='uci' ? renderUci(root) : renderDnevnik(root);
+}
+function renderDnevnik(root){
+  const t = today(); if (!V.dn || V.dn>t) V.dn = t; const k = V.dn, o = Math.round((D(k)-D(t))/864e5), ostali = dnevnici().filter(z=>z.date!==k && !dnPrazan(z));
+  const idi = d => { dnSpremi(); V.dn = d; render() };
+  const glava = h('div',{className:'sp'}, h('div',{}, h('h2',{textContent:o>-2?dayName(k,o):DAYL[D(k).getDay()]}), mute((o>-2?DAYL[D(k).getDay()]+', ':'')+long(k))), h('div',{className:'row nw'}, k!==t && btn('Danas',()=>idi(t)), ibtn('l','Prethodni dan',()=>idi(addDays(k,-1))), k<t && ibtn('r','Sljedeći dan',()=>idi(addDays(k,1)))));
+  root.append(h('div',{className:'dnv'}, h('div',{className:'col'}, glava, pisanje(k)), h('div',{className:'col'}, trideset(k,idi), teskiDani(), sec('Prijašnji zapisi', ostali.length ? h('div',{className:'card',style:'gap:0'}, ...ostali.slice(0,V.dnSvi?400:12).map(z=>zapisRed(z,()=>{ idi(z.date); scrollTo({top:0,behavior:RM.matches?'auto':'smooth'}) }))) : mute('Ovdje će se skupljati tvoji dani.'), ostali.length>12 && !V.dnSvi && h('div',{}, btn('Prikaži sve',()=>{ V.dnSvi = true; render() }))))));
+}
+const graf = () => { const g = document.querySelector('.tri0'); if (g && V.tab==='ed') g.replaceWith(trideset(V.dn,d=>{ dnSpremi(); V.dn = d; render() })) };
+/* zadnjih 30 dana: visina stupca je ocjena dana */
+function trideset(k,idi){ const t = today(), d = Array.from({length:30},(_,i)=>addDays(t,i-29)), oc = d.map(x=>dnev(x)?.ocj).filter(Boolean);
+  return h('div',{className:'card tri0'}, h('div',{className:'sp'}, h('b',{textContent:'Zadnjih 30 dana'}), oc.length>0 && h('span',{className:'mute',textContent:'prosjek '+kgT(Math.round(oc.reduce((a,b)=>a+b,0)/oc.length*10)/10)})), h('div',{className:'tri30'}, ...d.map(x=>{ const z = dnev(x), b = h('button',{type:'button',ariaLabel:long(x)+(z?.ocj?', ocjena '+z.ocj:', bez ocjene'),title:short(x)+(z?.ocj?': '+z.ocj+'/10':''),onclick:()=>idi(x)}, h('i',{style:`height:${z?.ocj?z.ocj*10:6}%;opacity:${z?.ocj?.4+z.ocj*.06:dnPrazan(z)?.18:.45}`})); if (x===k) b.className = 'na'; return b })), h('div',{className:'sp mute'}, h('span',{textContent:short(d[0])}), h('span',{textContent:'danas'}))) }
+/* nekoliko teških dana zaredom: kratka, obična poruka */
+function teskiDani(){ const t = today(), l = [0,1,2,3,4].map(n=>dnev(addDays(t,-n))?.ocj).filter(Boolean); return l.length>=3 && l.filter(x=>x<=3).length>=3 && h('div',{className:'card'}, h('p',{textContent:'Zadnjih dana ti nije lako. Javi se nekome bliskom, a ako potraje, razgovor s liječnikom ili psihologom može stvarno pomoći.'})) }
+const zapisRed = (z,fn) => { const s = h('span',{className:'dslk'}); if (z.foto?.length) FOTO.url(z.foto[0]).then(u=>{ s.style.backgroundImage = `url(${u})` }).catch(()=>{}); else s.textContent = z.ocj||'–'; const tx = z.tekst || PITANJA.map(([p])=>z[p]).find(Boolean) || (z.rasp||[]).join(', ');
+  return h('div',{className:'it tap',onclick:fn}, s, h('div',{className:'grow'}, h('b',{textContent:DAYL[D(z.date).getDay()]+', '+long(z.date)}), h('div',{className:'mute dva',textContent:[z.ocj&&z.ocj+'/10',tx].filter(Boolean).join(' · ')})), ibtn('r','Otvori '+long(z.date),()=>{})) };
+/* što se taj dan dogodilo, pokupljeno iz ostatka aplikacije */
+function tajDan(k){ const l = dayItems(k), ok = l.filter(i=>i.done), tr = real().filter(x=>x.date===k), sp = slept(k); return [ok.length&&'Obavljeno: '+ok.map(i=>i.it.title).slice(0,5).join(', ')+(ok.length>5?` i još ${ok.length-5}`:''), tr.length&&'Trening: '+tr.map(x=>x.title+', '+mins(x.dur)).join('; '), sp!=null&&'Spavanje: '+mins(sp)].filter(Boolean) }
+/* pisanje: sprema se samo dok pišeš */
+function pisanje(k){
+  const z = JSON.parse(JSON.stringify(dnev(k)||{id:dnId(k),kind:'dnevnik',date:k,ocj:null,rasp:[],tekst:'',foto:[]})); z.rasp ||= []; z.foto ||= []; let tm = 0; delete z.demo;
+  const st = h('span',{className:'mute',role:'status'}), box = h('div',{className:'card dnp',id:'dnpis'}), pisi = () => { clearTimeout(tm); tm = 0; dnCeka = null; if (dnPrazan(z)){ if (items[z.id]) remove(z.id,true); st.textContent = ''; graf(); return } save({...z,upd:Date.now()},true); st.textContent = 'Spremljeno'; graf() }, spremi = odmah => { if (odmah) return pisi(); clearTimeout(tm); st.textContent = ''; dnCeka = pisi; tm = setTimeout(pisi,700) };
+  const oc = h('b'), red = h('div',{className:'tez',role:'group',ariaLabel:'Ocijeni dan od 1 do 10'}), crtajO = () => { oc.textContent = z.ocj ? z.ocj+', '+OCJ[z.ocj].toLowerCase() : ''; [...red.children].forEach((x,i)=>{ x.setAttribute('aria-pressed',i+1===z.ocj); x.classList.toggle('do',i+1<z.ocj) }) };
+  red.append(...Array.from({length:10},(_,i)=>h('button',{type:'button',textContent:i+1,onclick:()=>{ z.ocj = z.ocj===i+1?null:i+1; crtajO(); spremi(true) }}))); crtajO();
+  const rs = h('div',{className:'seg'}), crtajR = () => rs.replaceChildren(...RASP.map(r=>pill(r,z.rasp.includes(r),()=>{ z.rasp = z.rasp.includes(r)?z.rasp.filter(x=>x!==r):[...z.rasp,r]; crtajR(); spremi(true) }))); crtajR();
+  const polje = (p,ph,cls) => { const e = h('textarea',{className:cls,rows:1,maxLength:20000,value:z[p]||'',placeholder:ph,ariaLabel:ph,oninput:()=>{ z[p] = e.value; vis(e); spremi() },onblur:()=>{ if (tm) spremi(true) }}), vis = x => { x.style.height = 'auto'; x.style.height = Math.max(cls==='dug'?150:50,x.scrollHeight+2)+'px' }; requestAnimationFrame(()=>vis(e)); return e };
+  const fr = h('div',{className:'fot'}), ul = h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:async()=>{ const l = [...ul.files].slice(0,Math.max(0,12-z.foto.length)); ul.value = ''; if (!l.length) return toast('Na dan stane najviše 12 fotografija.'); dod.disabled = true; let lose = 0; for (const f of l) try { z.foto.push(await FOTO.dodaj(f)); crtajF(); spremi(true) } catch(e){ lose++ } dod.disabled = false; if (!box.isConnected && V.tab==='ed') render(); if (lose) toast(lose===1?'Jednu sliku ne mogu otvoriti. Probaj s JPG ili PNG slikom.':'Neke slike ne mogu otvoriti. Probaj s JPG ili PNG slikama.') }});
+  const dod = h('button',{type:'button',className:'fdod',ariaLabel:'Dodaj fotografije',onclick:()=>ul.click()}, svg('plus'), h('span',{textContent:'Fotografija'}));
+  const crtajF = () => fr.replaceChildren(...z.foto.map((id,i)=>{ const b = h('button',{type:'button',className:'fsl',ariaLabel:`Fotografija ${i+1}, otvori`,onclick:()=>velika(id,()=>{ z.foto = z.foto.filter(x=>x!==id); FOTO.brisi(id); crtajF(); spremi(true) })}); FOTO.url(id).then(u=>{ b.style.backgroundImage = `url(${u})` }).catch(()=>{ b.textContent = 'Nema veze' }); return b }), z.foto.length<12 && dod, ul); crtajF();
+  const fakti = tajDan(k);
+  box.append(...[h('div',{className:'sp'}, h('span',{className:'lab',textContent:k===today()?'Kako ti je prošao dan?':'Kakav je bio dan?'}), oc), red, rs, polje('tekst','Piši što god želiš','dug'), fr,
+    h('details',{className:'dpit',open:PITANJA.some(([p])=>z[p])}, h('summary',{textContent:'Ne znaš odakle početi?'}), h('div',{style:'display:grid;gap:10px;margin-top:12px'}, ...PITANJA.map(([p,n])=>h('label',{},n,polje(p,'','kra'))))),
+    fakti.length>0 && h('div',{className:'dot2'}, ...fakti.map(x=>h('p',{textContent:x}))), h('div',{className:'sp'}, st, !dnPrazan(dnev(k)) && btn('Obriši zapis',arm(()=>{ clearTimeout(tm); dnCeka = null; for (const id of z.foto) FOTO.brisi(id); remove(z.id) })))].filter(Boolean));
+  return box;
+}
+function velika(id,brisi){ const i = h('img',{alt:'Fotografija iz dnevnika',className:'fvel'}); FOTO.url(id).then(u=>{ i.src = u }); $('dlg').replaceChildren(h('div',{className:'pick'}, i, h('div',{className:'row nw'}, btn('Zatvori',()=>$('dlg').close(),'p'), btn('Obriši fotografiju',arm(()=>{ $('dlg').close(); brisi() }))))); if (!$('dlg').open) $('dlg').showModal() }

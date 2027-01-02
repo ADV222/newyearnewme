@@ -35,7 +35,7 @@ function itemForm(it){
   const k = it.kind, make = v => ({...it,...v,id:it.id,dur:+v.dur,min:Math.max(1,Math.min(+(v.min||v.dur),+v.dur)),prio:+(v.prio||2)});
   form(it.id?'Uredi':{routine:'Nova rutina',task:'Novi zadatak',event:'Novi termin'}[k], [
     {name:'title',label:'Naziv',value:it.title},
-    {name:'cat',half:1,label:'Kategorija',options:[['ob','Obaveze'],['ps','Posao'],['ed','Edukacija'],['tr','Trening']],value:catOf({title:'',...it})}, {name:'dur',half:1,label:'Trajanje (min)',type:'number',value:it.dur||30},
+    {name:'cat',half:1,label:'Kategorija',options:[['ob','Obaveze'],['ps','Posao'],['ed','Osobni kutak'],['tr','Trening']],value:catOf({title:'',...it})}, {name:'dur',half:1,label:'Trajanje (min)',type:'number',value:it.dur||30},
     flexField(it.id?flexOf(it):it.flex||(k==='event'?'no':'yes')),
     k!=='routine' && {name:'date',half:1,label:k==='task'?'Od kojeg dana':'Datum',type:'date',value:it.date||addDays(today(),V.offset)},
     {name:'time',half:k!=='routine',label:k==='event'?'Vrijeme':'Vrijeme (prazno = samo nađe)',type:'time',value:it.time},

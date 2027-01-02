@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const DAY = 864e5, SESSION = 90 * DAY, COOKIE = '__Host-mojdan';
+const PHOTO_MAX = 9e5, PHOTO_ALL = 1e8;
 const enc = new TextEncoder();
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
@@ -93,10 +94,20 @@ export class UserData extends DurableObject {
   setup() {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY, data TEXT, rev INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS docs_rev ON docs(rev);
-      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, data BLOB NOT NULL, size INTEGER NOT NULL);`);
   }
+  /* fotografije iz dnevnika: odvojeno od ostalih podataka, najviše 100 MB po korisniku */
+  photoBytes() { return this.sql.exec('SELECT coalesce(sum(size), 0) AS n FROM photos').one().n; }
+  putPhoto(id, buf) {
+    const old = this.sql.exec('SELECT size FROM photos WHERE id = ?', id).toArray()[0]?.size || 0;
+    if (this.photoBytes() - old + buf.byteLength > PHOTO_ALL) return { error: 'full' };
+    this.sql.exec('INSERT INTO photos(id, data, size) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, size = excluded.size', id, buf, buf.byteLength); return { ok: true };
+  }
+  getPhoto(id) { return this.sql.exec('SELECT data FROM photos WHERE id = ?', id).toArray()[0]?.data || null; }
+  delPhoto(id) { this.sql.exec('DELETE FROM photos WHERE id = ?', id); return { ok: true }; }
   sync(since, changes) {
-    if (changes.length && this.sql.databaseSize > 60e6) return { error: 'full' };
+    if (changes.length && this.sql.databaseSize - this.photoBytes() > 60e6) return { error: 'full' };
     return this.ctx.storage.transactionSync(() => {
       let rev = this.sql.exec("SELECT v FROM meta WHERE k = 'rev'").toArray()[0]?.v || 0;
       if (since > rev) since = 0;
@@ -132,8 +143,21 @@ async function api(req, env, url, path) {
   if (path === 'health') return json({ ok: await acc.health() });
   const token = (req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
   if (req.method === 'GET' && path === 'me') { const u = token ? await acc.session(token) : null; return u ? json({ user: { id: u.id, email: u.email } }, 200, u.renew ? setCookie(token) : {}) : json({ error: 'login' }, 401); }
-  if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const origin = req.headers.get('origin');
+  /* fotografije: samo vlasnik, samo JPEG, i samo s ove stranice */
+  const foto = path.match(/^foto\/([\w-]{8,60})$/);
+  if (foto) {
+    const u = token ? await acc.session(token) : null; if (!u) return json({ error: 'login' }, 401); const data = eu(env.USERDATA).getByName(u.id);
+    if (req.method === 'GET') { const b = await data.getPhoto(foto[1]); return b ? new Response(b, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'", 'cross-origin-resource-policy': 'same-origin' } }) : json({ error: 'path' }, 404); }
+    if (origin !== url.origin) return json({ error: 'origin' }, 403);
+    if (req.method === 'DELETE') return json(await data.delPhoto(foto[1]));
+    if (req.method !== 'PUT' || req.headers.get('content-type') !== 'image/jpeg') return json({ error: 'method' }, 405);
+    if (+(req.headers.get('content-length') || 0) > PHOTO_MAX) return json({ error: 'big' }, 413);
+    const buf = await req.arrayBuffer(), h = new Uint8Array(buf, 0, Math.min(3, buf.byteLength)); if (buf.byteLength > PHOTO_MAX) return json({ error: 'big' }, 413);
+    if (h[0] !== 0xff || h[1] !== 0xd8 || h[2] !== 0xff) return json({ error: 'input' }, 400);
+    const r = await data.putPhoto(foto[1], buf); return json(r, r.error ? CODES[r.error] : 200);
+  }
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if ((origin && origin !== url.origin) || !(req.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'origin' }, 403);
   const text = await req.text(); if (text.length > 2e6) return json({ error: 'big' }, 413);
   let b; try { b = JSON.parse(text); } catch { b = null; } if (!b || typeof b !== 'object') return json({ error: 'json' }, 400);

@@ -87,8 +87,8 @@ function tiles(){
     tile('ob','Obaveze',d.rows.length?'Još '+stvari(d.rows.length)+' danas':'Raspored i zadaci',()=>go('ob')),
     tile('tr','Trening',n('tr')?'Danas te čeka '+d.rows.find(r=>r.i.cat==='tr').i.it.title:'Dnevnik, kalorije, san',()=>go('tr')),
     tile('ps','Posao',n('ps')?'Danas: '+stvari(n('ps')):'Ciljevi, projekti i zadaci',()=>{ V.wt = null; go('ps') }),
-    tile('ed','Edukacija',n('ed')?'Danas planirano: '+n('ed'):'Teme, tekst i videa',()=>go('ed')),
-    tile('dn','Dnevnik','Dolazi kasnije'));
+    tile('ed','Osobni kutak',n('ed')?'Danas planirano: '+n('ed'):'Dnevnik i učenje',()=>go('ed')),
+    tile('dn','Dnevnik',dnPrazan(dnev(t))?'Kako ti je prošao dan?':'Današnji zapis',()=>{ V.ko = 'dnevnik'; V.dn = t; V.topic = V.lesson = null; go('ed') }));
 }
 
 /* ---- trening ---- */

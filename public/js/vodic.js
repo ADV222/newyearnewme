@@ -18,7 +18,8 @@ function primjeri(){
   for (const [p,kad,dur,tez,kc] of [[B,-1,62,7,390],[G,-3,70,8,460],[P,-5,58,6,350]]){ const l = st({kind:'log',plan:p.id,date:d(kad),title:p.title,act:'gym',exs:JSON.parse(JSON.stringify(p.exs)).map(e=>({...e,plan:setTxt(e)})),what:'',start:'18:05',dur,ready:35,tez,rpe:rpeOd(tez),note:''}); st({id:'k-'+l.id,kind:'kcal',type:'out',title:p.title+', '+dur+' min',kcal:kc,date:d(kad)}) }
   for (const [kad,ime,k] of [[0,'Zobena kaša s bananom',420],[0,'Piletina s rižom',640],[-1,'Jaja i tost',380],[-1,'Tjestenina s tunom',690],[-1,'Skyr i voće',210]]) st({kind:'kcal',type:'in',title:ime,kcal:k,date:d(kad)});
   const K = st({kind:'sup',title:'Kreatin monohidrat',note:'ujutro uz vodu'}); st({kind:'sup',title:'Magnezij',note:'navečer'}); st({kind:'suplog',sup:K.id,title:K.title,date:t,time:'08:10'}); st({kind:'injury',title:'Desno rame',part:'rame',pain:2,since:d(-20),healed:d(-8),note:'Zaboljelo nakon potiska iznad glave.',hist:{[d(-20)]:5,[d(-14)]:3,[d(-9)]:2}});
-  /* edukacija */
+  for (const [n_,ocj,rasp,tekst,naj] of [[-1,8,['Radost','Ponos'],'Dobar trening, a navečer šetnja uz more. Nisam gledao u mobitel cijelu večer.','Šetnja'],[-2,5,['Umor'],'Previše posla i malo sna. Sutra idem ranije leći.',''],[-4,7,['Mir','Zahvalnost'],'Miran dan. Skuhao sam ručak za sve.','Zajednički ručak']]) if (!items['dn-'+d(n_)]) st({id:'dn-'+d(n_),kind:'dnevnik',date:d(n_),ocj,rasp,tekst,naj,foto:[]});
+  /* učenje */
   for (const x of ['Engleski','Kuhanje']) st({kind:'topic',title:x}); const le = (topic,title,body,seen) => st({kind:'lesson',topic,title,body,...(seen?{seen}:{})});
   le('Engleski','1. Predstavljanje','Hi, my name is Ana. I am from Split.\n\nVježba: predstavi se u tri rečenice i izgovori ih naglas.',d(-6)); le('Engleski','2. Brojevi i vrijeme','What time is it? It is half past two.\n\nVježba: pet puta danas reci koliko je sati na engleskom.',d(-2)); le('Engleski','3. U restoranu','Could I have the menu, please?\n\nVježba: naruči zamišljeni ručak od tri jela.');
   le('Kuhanje','1. Kako skuhati rižu','Jedna šalica riže, dvije šalice vode, prstohvat soli.\n\nKuhaj poklopljeno oko 15 minuta, pa pusti da odstoji pet minuta.',d(-4)); le('Kuhanje','2. Umak od rajčice','Na malo ulja lagano zagrij češnjak, dodaj pelate i kuhaj 20 minuta.');
@@ -46,7 +47,8 @@ const KORACI = () => { const sir = wide(), dm = demoItems().length>0; return [
   {e:'.kreni',t:'Započni trening',x:'Pokreće današnji trening: mjeri vrijeme i odmor, pamti kilaže i daje savjete između serija.'},
   {e:sir&&innerWidth>=1280?'.pros':'main>.seg',t:'Dnevnik, kalorije, san i ostalo',x:'Ovdje su prošli treninzi, hrana, suplementi, spavanje i ozljede.'},
   {k:()=>{ V.wv = 'pregled'; V.wt = null; V.wp = null; go('ps') },e:innerWidth>=1100?'.side2':'.tabs2',t:'Posao',x:'Ciljevi, projekti i zadaci s rokovima. Zadatak možeš staviti u raspored i mjeriti koliko radiš na njemu.'},
-  {k:()=>{ V.topic = null; V.lesson = null; go('ed') },e:'.topics',t:'Edukacija',x:'Teme s lekcijama, tekstom i videom. Traka pokazuje koliko si prošao.'},
+  {k:()=>{ V.ko = 'dnevnik'; V.dn = today(); V.topic = null; V.lesson = null; go('ed') },e:'.dnp',t:'Osobni kutak: dnevnik',x:'Ocijeni dan, zapiši kako je bilo i dodaj fotografije. Sprema se samo dok pišeš.'},
+  {k:()=>{ V.ko = 'uci'; V.topic = null; V.lesson = null; go('ed') },e:'.topics',t:'Osobni kutak: učenje',x:'Teme s lekcijama, tekstom i videom. Traka pokazuje koliko si prošao.'},
   {k:()=>go('home'),e:'.ava',t:'Račun i postavke',x:'Ovdje mijenjaš svoje podatke i ciljeve, a vodič možeš pokrenuti ponovno.'},
   {t:'To je to!',x:dm?'Možeš još malo razgledati s primjerima ili ih odmah obrisati i početi sa svojim danom.':'Sad je na tebi.',kraj:true}] };
 function vodic(){ if (V.vodic) return; if ($('dlg').open) $('dlg').close(); V.vodic = true; const K = KORACI(); let n = 0, zadnji = '', kuca = 0;

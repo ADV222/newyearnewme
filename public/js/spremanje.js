@@ -50,7 +50,7 @@
     recovery:async pass=>(await api('recovery',{key:await derive(acc.email,pass)})).code,
     remove:async pass=>{ await api('delete',{key:await derive(acc.email,pass)}); window.racun.clear() },
     logout:async()=>{ await api('logout',{}).catch(()=>{}); window.racun.clear() },
-    clear:()=>{ clearTimeout(timer); if (acc) drop(key()); acc = null; for (const k of [ACC,'moj-dan-google-racun','moj-dan-drive']) drop(k) },
+    clear:()=>{ clearTimeout(timer); FOTO.ocisti(); if (acc) drop(key()); acc = null; for (const k of [ACC,'moj-dan-google-racun','moj-dan-drive']) drop(k) },
     known:async()=>{ if (acc) return !acc.expired; try { enter(await api('me')); return true } catch(e){ return false } }
   };
 }

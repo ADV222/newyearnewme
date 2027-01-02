@@ -65,7 +65,7 @@ function driveBox(){
 const gidForm = () => form('Googleov Client ID',[{name:'cid',label:'Client ID',value:window.mojDrive.id(),ph:'…apps.googleusercontent.com'}],v=>{ if (v.cid && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v.cid)) return 'Client ID završava na .apps.googleusercontent.com'; window.mojDrive.setId(v.cid); window.mojDrive.prepare(); render() },{note:'Adresa ove aplikacije za Googleove postavke: '+window.mojDrive.origin+'. Client secret ne upisuj nigdje.'});
 const TYPE = {tekst:'Tekst',video:'Video',oboje:'Video i tekst'};
 const mark = l => { const on = l.seen?null:today(); l.own ? save({...l.own,seen:on}) : l.old ? save({...l.old,seen:on}) : on ? save({id:'seen-'+l.id,kind:'seen',on}) : remove('seen-'+l.id) };
-function renderEd(root){
+function renderUci(root){
   if (drive.state==='idle') setTimeout(()=>{ if (drive.state==='idle') loadDrive() });
   const all = lessons(), ts = topics(all), off = settings.off || [], shown = ts.filter(t=>!off.includes(t));
   const cur = V.lesson && all.find(l=>l.id===V.lesson);
@@ -78,7 +78,6 @@ function renderEd(root){
       cur.own ? btn('Uredi',()=>open('lesson',cur.own)) : cur.drive ? btn('Dodaj tekst',()=>open('lesson',{drive:cur.id,title:cur.title,topic:cur.topic})) : btn('Obriši',arm(async()=>{ try { if (cur.asset&&assets) await assets.delete(cur.asset) } catch(e){} V.lesson = null; remove(cur.id) }))));
     return;
   }
-  root.append(naslov('Edukacija'));
   const dbx = !V.topic && driveBox(); if (dbx) root.append(dbx);
   const note = {loading:'Čitam videa s Drivea…',nofolder:`Na Driveu nema mape ${FOLDER}. Napravi je, a unutra podmapu za svaku temu.`,error:'Drive se nije učitao: '+drive.msg}[drive.state];
   if (V.topic && ts.includes(V.topic)){
